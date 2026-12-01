@@ -14,4 +14,3 @@ mobile/.flutter-plugins*
 mobile/.packages
 *.apk
 *.iml
-.claude/
