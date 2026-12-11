@@ -6,7 +6,9 @@ import '../../models/models.dart';
 import '../../state/auth_provider.dart';
 import '../../theme.dart';
 import '../../utils/format.dart';
+import '../../utils/places.dart';
 import '../../widgets/common.dart';
+import '../../widgets/suggest_field.dart';
 import '../notifications_screen.dart';
 import '../search/results_screen.dart';
 
@@ -159,21 +161,23 @@ class _HomeScreenState extends State<HomeScreen> {
             Stack(
               children: [
                 Column(children: [
-                  TextField(
+                  SuggestField(
                     controller: _from,
-                    textCapitalization: TextCapitalization.words,
+                    options: () => moroccanCities,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                        labelText: 'Départ', hintText: 'Ville de départ', prefixIcon: Icon(Icons.radio_button_unchecked)),
+                    label: 'Départ',
+                    hint: 'Ville de départ',
+                    icon: Icons.radio_button_unchecked,
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  SuggestField(
                     controller: _to,
-                    textCapitalization: TextCapitalization.words,
+                    options: () => moroccanCities,
                     textInputAction: TextInputAction.search,
                     onSubmitted: (_) => _search(),
-                    decoration: const InputDecoration(
-                        labelText: 'Arrivée', hintText: "Ville d'arrivée", prefixIcon: Icon(Icons.location_on_outlined)),
+                    label: 'Arrivée',
+                    hint: "Ville d'arrivée",
+                    icon: Icons.location_on_outlined,
                   ),
                 ]),
                 Positioned(

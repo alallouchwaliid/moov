@@ -1,7 +1,11 @@
 /// Modèles de données correspondant aux réponses de l'API Django.
 library;
 
+import 'package:latlong2/latlong.dart';
+
 DateTime? _date(dynamic v) => v == null ? null : DateTime.parse(v as String).toLocal();
+LatLng? _point(dynamic lat, dynamic lng) =>
+    lat == null || lng == null ? null : LatLng(_num(lat), _num(lng));
 double _num(dynamic v) => v == null ? 0 : (v is num ? v.toDouble() : double.tryParse(v.toString()) ?? 0);
 
 class Vehicle {
@@ -126,6 +130,8 @@ class Trip {
     required this.pricePerSeat,
     this.departurePlace = '',
     this.arrivalPlace = '',
+    this.departurePoint,
+    this.arrivalPoint,
     this.arrivalTime,
     this.vehicle,
     this.seatsTotal = 0,
@@ -149,6 +155,9 @@ class Trip {
   final String departurePlace;
   final String arrivalCity;
   final String arrivalPlace;
+  /// Point exact choisi sur la carte par le conducteur (facultatif).
+  final LatLng? departurePoint;
+  final LatLng? arrivalPoint;
   final DateTime departureTime;
   final DateTime? arrivalTime;
   final int seatsTotal;
@@ -189,6 +198,8 @@ class Trip {
       departurePlace: j['departure_place'] as String? ?? '',
       arrivalCity: j['arrival_city'] as String? ?? '',
       arrivalPlace: j['arrival_place'] as String? ?? '',
+      departurePoint: _point(j['departure_lat'], j['departure_lng']),
+      arrivalPoint: _point(j['arrival_lat'], j['arrival_lng']),
       departureTime: _date(j['departure_time'])!,
       arrivalTime: _date(j['arrival_time']),
       seatsTotal: j['seats_total'] as int? ?? 0,

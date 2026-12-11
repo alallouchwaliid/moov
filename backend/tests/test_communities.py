@@ -177,3 +177,22 @@ class CommunityTests(APITestCase):
         self.verify_by_email(self.ensa_mkch, "f@uca.ac.ma")
         self.assertEqual(self.client.post(f"/api/communities/{self.ensa_mkch.id}/leave/").status_code, 204)
         self.assertEqual(self.client.get("/api/communities/mine/").data, [])
+
+    @override_settings(DEBUG=False, EMAIL_CONFIGURED=False)
+    def test_no_smtp_in_production_is_reported(self):
+        """Sans serveur SMTP en production : erreur claire, pas de faux « code envoyé »."""
+        self.login("nosmtp@gmail.com")
+        res = self.client.post(f"/api/communities/{self.ensa_mkch.id}/request-code/",
+                               {"email": "nosmtp@uca.ac.ma"}, format="json")
+        self.assertEqual(res.status_code, 503)
+        self.assertIn("carte étudiant", res.data["detail"])
+
+    @override_settings(DEBUG=False, EMAIL_CONFIGURED=True)
+    def test_code_sent_in_production_without_dev_code(self):
+        self.login("prod@gmail.com")
+        res = self.client.post(f"/api/communities/{self.ensa_mkch.id}/request-code/",
+                               {"email": "prod@uca.ac.ma"}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertNotIn("dev_code", res.data)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["prod@uca.ac.ma"])

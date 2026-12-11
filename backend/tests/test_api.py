@@ -195,6 +195,19 @@ class FullJourneyTests(BaseAPITest):
         res = self.make_trip(departure_time=(timezone.now() - timedelta(hours=1)).isoformat())
         self.assertEqual(res.status_code, 400)
 
+    def test_map_coordinates(self):
+        self.auth(self.driver_tokens)
+        res = self.make_trip(departure_lat=33.9716, departure_lng=-6.8498, arrival_lat=32.2196, arrival_lng=-7.9372)
+        self.assertEqual(res.status_code, 201, res.data)
+        detail = self.client.get(f"/api/trips/{res.data['id']}/").data
+        self.assertAlmostEqual(float(detail["departure_lat"]), 33.9716)
+        self.assertAlmostEqual(float(detail["arrival_lng"]), -7.9372)
+        # Point incomplet ou hors limites : refusé.
+        self.assertEqual(self.make_trip(departure_lat=33.9).status_code, 400)
+        self.assertEqual(self.make_trip(departure_lat=120, departure_lng=-6.8).status_code, 400)
+        # Sans carte : toujours accepté.
+        self.assertEqual(self.make_trip().status_code, 201)
+
     def test_passenger_cancels_and_auto_accept(self):
         self.auth(self.driver_tokens)
         trip_id = self.make_trip(auto_accept=True).data["id"]

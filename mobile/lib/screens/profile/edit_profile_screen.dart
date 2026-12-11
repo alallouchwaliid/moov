@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/auth_provider.dart';
+import '../../utils/places.dart';
 import '../../widgets/common.dart';
+import '../../widgets/suggest_field.dart';
 import '../auth/register_screen.dart' show validateMoroccanPhone;
 
 class EditProfileScreen extends StatefulWidget {
@@ -102,14 +104,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               validator: validateMoroccanPhone,
             ),
             gap,
-            TextFormField(
+            SuggestField(
               controller: _city,
-              decoration: const InputDecoration(labelText: 'Ville', prefixIcon: Icon(Icons.location_city_outlined)),
+              options: () => moroccanCities,
+              label: 'Ville',
+              icon: Icons.location_city_outlined,
             ),
             gap,
-            TextFormField(
+            SuggestField(
               controller: _university,
-              decoration: const InputDecoration(labelText: 'Université / campus', prefixIcon: Icon(Icons.school_outlined)),
+              options: () => schoolNames,
+              label: 'Université / campus',
+              icon: Icons.school_outlined,
+              suggestionIcon: Icons.school_outlined,
             ),
             gap,
             TextFormField(

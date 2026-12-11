@@ -29,6 +29,7 @@ class TripSerializer(serializers.ModelSerializer):
         fields = [
             "id", "driver", "vehicle", "vehicle_id",
             "departure_city", "departure_place", "arrival_city", "arrival_place",
+            "departure_lat", "departure_lng", "arrival_lat", "arrival_lng",
             "departure_time", "arrival_time", "seats_total", "available_seats", "price_per_seat",
             "luggage", "smoking_allowed", "pets_allowed", "auto_accept", "description",
             "visibility", "community", "community_id",
@@ -64,6 +65,12 @@ class TripSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         instance = self.instance
+        for prefix, label in (("departure", "départ"), ("arrival", "arrivée")):
+            lat, lng = attrs.get(f"{prefix}_lat"), attrs.get(f"{prefix}_lng")
+            if (lat is None) != (lng is None):
+                raise serializers.ValidationError({f"{prefix}_lat": f"Point de {label} incomplet."})
+            if lat is not None and not (-90 <= lat <= 90 and -180 <= lng <= 180):
+                raise serializers.ValidationError({f"{prefix}_lat": f"Point de {label} invalide."})
         departure = attrs.get("departure_time", instance.departure_time if instance else None)
         arrival = attrs.get("arrival_time", instance.arrival_time if instance else None)
         if "departure_time" in attrs and departure <= timezone.now():

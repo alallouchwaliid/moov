@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/moov_api.dart';
@@ -6,8 +7,12 @@ import '../../models/models.dart';
 import '../../state/auth_provider.dart';
 import '../../theme.dart';
 import '../../utils/format.dart';
+import '../../utils/geo.dart';
+import '../../utils/places.dart';
 import '../../widgets/common.dart';
+import '../../widgets/suggest_field.dart';
 import '../communities/communities_screen.dart';
+import '../map/map_picker_screen.dart';
 import '../profile/vehicles_screen.dart';
 import 'publish_success_screen.dart';
 
@@ -38,6 +43,8 @@ class _PublishScreenState extends State<PublishScreen> {
   bool _pets = false;
   bool _autoAccept = false;
   String _visibility = 'public';
+  LatLng? _fromPoint;
+  LatLng? _toPoint;
   bool _loading = false;
 
   @override
@@ -63,6 +70,8 @@ class _PublishScreenState extends State<PublishScreen> {
       _pets = false;
       _autoAccept = false;
       _visibility = 'public';
+      _fromPoint = null;
+      _toPoint = null;
     });
   }
 
@@ -119,6 +128,10 @@ class _PublishScreenState extends State<PublishScreen> {
         'departure_place': _fromPlace.text.trim(),
         'arrival_city': _toCity.text.trim(),
         'arrival_place': _toPlace.text.trim(),
+        'departure_lat': _fromPoint == null ? null : round6(_fromPoint!.latitude),
+        'departure_lng': _fromPoint == null ? null : round6(_fromPoint!.longitude),
+        'arrival_lat': _toPoint == null ? null : round6(_toPoint!.latitude),
+        'arrival_lng': _toPoint == null ? null : round6(_toPoint!.longitude),
         'departure_time': departure.toUtc().toIso8601String(),
         'arrival_time': arrival?.toUtc().toIso8601String(),
         'seats_total': _seats,
@@ -167,11 +180,11 @@ class _PublishScreenState extends State<PublishScreen> {
             const SizedBox(height: 22),
             _cityField(_fromCity, 'Ville de départ', Icons.radio_button_unchecked),
             gap,
-            _placeField(_fromPlace, 'Lieu de rendez-vous', 'Ex. : Gare Rabat Ville'),
+            _placeField(true, 'Lieu de rendez-vous', 'Ex. : Gare Rabat Ville'),
             gap,
             _cityField(_toCity, "Ville d'arrivée", Icons.location_on_outlined),
             gap,
-            _placeField(_toPlace, "Lieu d'arrivée", 'Ex. : Campus UM6P'),
+            _placeField(false, "Lieu d'arrivée", 'Ex. : Campus UM6P'),
             gap,
             Row(children: [
               Expanded(
@@ -268,17 +281,88 @@ class _PublishScreenState extends State<PublishScreen> {
     );
   }
 
-  Widget _cityField(TextEditingController c, String label, IconData icon) => TextFormField(
+  Widget _cityField(TextEditingController c, String label, IconData icon) => SuggestField(
         controller: c,
-        textCapitalization: TextCapitalization.words,
-        decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
+        options: () => moroccanCities,
+        label: label,
+        icon: icon,
         validator: (v) => (v ?? '').trim().isEmpty ? 'Ville obligatoire.' : null,
       );
 
-  Widget _placeField(TextEditingController c, String label, String hint) => TextFormField(
+  /// Lieu (texte avec suggestions) + bouton carte pour placer une épingle.
+  Widget _placeField(bool isFrom, String label, String hint) {
+    final c = isFrom ? _fromPlace : _toPlace;
+    final city = isFrom ? _fromCity : _toCity;
+    final point = isFrom ? _fromPoint : _toPoint;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SuggestField(
         controller: c,
-        decoration: InputDecoration(labelText: label, hintText: hint, prefixIcon: const Icon(Icons.place_outlined)),
-      );
+        options: () => placesFor(city.text),
+        label: label,
+        hint: hint,
+        icon: Icons.place_outlined,
+        suggestionIcon: Icons.place_outlined,
+        suffix: IconButton(
+          tooltip: 'Choisir sur la carte',
+          icon: Icon(point == null ? Icons.map_outlined : Icons.map, color: MoovColors.blue),
+          onPressed: () => _openMap(isFrom, label),
+        ),
+      ),
+      if (point == null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => _openMap(isFrom, label),
+            icon: const Icon(Icons.add_location_alt_outlined, size: 18),
+            label: const Text('Placer le point exact sur la carte'),
+          ),
+        )
+      else ...[
+        const SizedBox(height: 8),
+        PlacesMap(
+          points: [(point, isFrom ? MoovColors.blue : MoovColors.red)],
+          height: 130,
+          onTap: () => _openMap(isFrom, label),
+        ),
+        Row(children: [
+          const Icon(Icons.check_circle, size: 16, color: MoovColors.green),
+          const SizedBox(width: 6),
+          const Expanded(child: Text('Point placé sur la carte', style: TextStyle(fontSize: 13, color: MoovColors.green))),
+          TextButton(onPressed: () => _openMap(isFrom, label), child: const Text('Modifier')),
+          TextButton(
+            onPressed: () => setState(() => isFrom ? _fromPoint = null : _toPoint = null),
+            child: const Text('Retirer'),
+          ),
+        ]),
+      ],
+    ]);
+  }
+
+  Future<void> _openMap(bool isFrom, String title) async {
+    FocusScope.of(context).unfocus();
+    final c = isFrom ? _fromPlace : _toPlace;
+    final picked = await Navigator.push<PickedPlace>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MapPickerScreen(
+          title: title,
+          initial: isFrom ? _fromPoint : _toPoint,
+          searchHint: c.text,
+          city: (isFrom ? _fromCity : _toCity).text,
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (isFrom) {
+        _fromPoint = picked.point;
+      } else {
+        _toPoint = picked.point;
+      }
+      // Le nom tapé par le conducteur reste prioritaire ; sinon on met l'adresse trouvée.
+      if (c.text.trim().isEmpty) c.text = picked.label.length > 150 ? picked.label.substring(0, 150) : picked.label;
+    });
+  }
 
   Widget _pickerField(String label, IconData icon, String value, VoidCallback onTap) => InkWell(
         borderRadius: BorderRadius.circular(16),

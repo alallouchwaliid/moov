@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 from django.conf import settings
@@ -14,6 +15,8 @@ from rest_framework.response import Response
 from notifications.services import notify
 
 from .models import Community, EmailVerification, Membership
+
+logger = logging.getLogger(__name__)
 from .serializers import (
     CardSerializer,
     CommunitySerializer,
@@ -92,6 +95,14 @@ class CommunityViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewset
                 "Utilise ton email de l'école, ou vérifie-toi avec ta carte étudiant."
             })
 
+        if not settings.DEBUG and not settings.EMAIL_CONFIGURED:
+            logger.error("Code demandé mais aucun serveur SMTP n'est configuré (EMAIL_HOST / EMAIL_HOST_USER).")
+            return Response(
+                {"detail": "L'envoi d'emails n'est pas encore activé sur MOOV. "
+                 "Vérifie-toi avec ta carte étudiant en attendant."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
         recent = EmailVerification.objects.filter(user=request.user, created_at__gte=timezone.now() - CODE_WINDOW)
         if recent.count() >= MAX_CODES_PER_WINDOW:
             return Response(
@@ -113,13 +124,14 @@ class CommunityViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewset
                 recipient_list=[email],
             )
         except Exception:  # serveur d'envoi indisponible ou mal configuré
+            logger.exception("Échec de l'envoi du code de vérification à %s", email)
             verification.delete()
             return Response(
                 {"detail": "L'envoi de l'email a échoué. Réessaie plus tard ou vérifie-toi avec ta carte étudiant."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-        data = {"detail": f"Code envoyé à {email}. Il est valable 15 minutes."}
+        data = {"detail": f"Code envoyé à {email}. Il est valable 15 minutes (regarde aussi dans les spams)."}
         if settings.DEBUG:
             data["dev_code"] = code  # uniquement en développement, pour tester sans boîte mail
         return Response(data)

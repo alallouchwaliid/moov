@@ -66,6 +66,8 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>MOOV utilise votre position pour placer le lieu de rendez-vous sur la carte.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>MOOV utilise vos photos pour votre photo de profil.</string>
 	<key>NSAppTransportSecurity</key>

@@ -54,7 +54,19 @@ EMAIL_HOST_PASSWORD=le-mot-de-passe-d-application
 DEFAULT_FROM_EMAIL=MOOV <moov.app.maroc@gmail.com>
 ```
 
-4. Bouton **Reload** dans l'onglet Web.
+4. Testez l'envoi depuis la console Bash (remplacez par votre adresse) :
+
+```
+cd ~/moov/backend && ~/.virtualenvs/moov/bin/python manage.py test_email votre.adresse@gmail.com
+```
+
+   - « Email envoyé » : c'est bon (regardez aussi dans les spams).
+   - `SMTPAuthenticationError` : mauvais mot de passe d'application, ou validation en deux étapes non activée.
+   - « Aucun serveur SMTP configuré » : les lignes ne sont pas dans `backend/.env`.
+5. Bouton **Reload** dans l'onglet Web.
+
+Le mot de passe d'application peut être collé avec ou sans espaces.
+Les emails universitaires filtrent parfois les messages : si un étudiant ne reçoit rien, qu'il regarde ses spams / sa quarantaine, ou utilise la carte étudiant.
 
 Sans cette configuration, la vérification par email affiche une erreur et seule la vérification par carte étudiant fonctionne.
 

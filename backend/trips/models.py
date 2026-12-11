@@ -42,6 +42,11 @@ class Trip(models.Model):
     departure_place = models.CharField("lieu de départ", max_length=150, blank=True)
     arrival_city = models.CharField("ville d'arrivée", max_length=80, db_index=True)
     arrival_place = models.CharField("lieu d'arrivée", max_length=150, blank=True)
+    # Point exact choisi sur la carte (facultatif).
+    departure_lat = models.DecimalField("latitude départ", max_digits=9, decimal_places=6, null=True, blank=True)
+    departure_lng = models.DecimalField("longitude départ", max_digits=9, decimal_places=6, null=True, blank=True)
+    arrival_lat = models.DecimalField("latitude arrivée", max_digits=9, decimal_places=6, null=True, blank=True)
+    arrival_lng = models.DecimalField("longitude arrivée", max_digits=9, decimal_places=6, null=True, blank=True)
     departure_time = models.DateTimeField("date et heure de départ", db_index=True)
     arrival_time = models.DateTimeField("arrivée estimée", null=True, blank=True)
     seats_total = models.PositiveSmallIntegerField(

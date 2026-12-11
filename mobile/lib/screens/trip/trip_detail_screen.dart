@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/moov_api.dart';
 import '../../models/models.dart';
@@ -8,6 +10,7 @@ import '../../widgets/common.dart';
 import '../bookings/booking_confirmation_screen.dart';
 import '../bookings/booking_detail_screen.dart';
 import '../main_shell.dart';
+import '../map/map_picker_screen.dart';
 import '../profile/reviews_screen.dart';
 import '../trips/manage_trip_screen.dart';
 
@@ -96,6 +99,28 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
         ]),
         const SizedBox(height: 18),
         TripTimeline(trip: t),
+        if (t.departurePoint != null || t.arrivalPoint != null) ...[
+          const SizedBox(height: 14),
+          PlacesMap(points: [
+            if (t.departurePoint != null) (t.departurePoint!, MoovColors.blue),
+            if (t.arrivalPoint != null) (t.arrivalPoint!, MoovColors.red),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            if (t.departurePoint != null)
+              OutlinedButton.icon(
+                onPressed: () => _openInMaps(t.departurePoint!),
+                icon: const Icon(Icons.directions, size: 18, color: MoovColors.blue),
+                label: const Text('Aller au rendez-vous'),
+              ),
+            if (t.arrivalPoint != null)
+              OutlinedButton.icon(
+                onPressed: () => _openInMaps(t.arrivalPoint!),
+                icon: const Icon(Icons.flag_outlined, size: 18, color: MoovColors.red),
+                label: const Text('Lieu d’arrivée'),
+              ),
+          ]),
+        ],
         const Divider(),
         InkWell(
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReviewsScreen(user: t.driver))),
@@ -146,6 +171,15 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           ),
       ],
     );
+  }
+
+  /// Ouvre le point dans Google Maps (appli ou site) pour l'itinéraire.
+  Future<void> _openInMaps(LatLng p) async {
+    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}');
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible d’ouvrir la carte.')));
+    }
   }
 
   Widget _feature(IconData icon, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
