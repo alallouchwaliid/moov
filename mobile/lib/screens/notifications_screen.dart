@@ -28,6 +28,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     'trip_cancelled': Icons.cancel_outlined,
     'review_request': Icons.star_outline,
     'review_received': Icons.star,
+    'community_verified': Icons.school,
+    'community_rejected': Icons.school_outlined,
   };
 
   @override

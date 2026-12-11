@@ -9,6 +9,7 @@ import '../../widgets/common.dart';
 import '../auth/login_screen.dart';
 import '../main_shell.dart';
 import '../notifications_screen.dart';
+import '../communities/communities_screen.dart';
 import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
 import 'reviews_screen.dart';
@@ -116,6 +117,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   : const Pill('Vérification en attente',
                       icon: Icons.schedule, color: MoovColors.orange, background: MoovColors.orangeSoft),
             ),
+            if (u.communities.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 6,
+                runSpacing: 6,
+                children: [for (final c in u.communities) CommunityPill(c)],
+              ),
+            ],
             if (u.bio.isNotEmpty) ...[
               const SizedBox(height: 14),
               Text(u.bio, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, color: MoovColors.muted)),
@@ -148,6 +158,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const Divider(),
             menuRow(Icons.event_note_outlined, 'Historique et réservations', () => MainShell.switchTab(2)),
             menuRow(Icons.edit_outlined, 'Modifier mon profil', () => push(const EditProfileScreen())),
+            menuRow(Icons.school_outlined, u.communities.isEmpty ? 'Rejoindre mon école' : 'Mes communautés',
+                () => push(const CommunitiesScreen())),
             menuRow(Icons.directions_car_outlined, 'Mes véhicules', () => push(const VehiclesScreen())),
             menuRow(Icons.star_outline, 'Avis reçus', () => push(ReviewsScreen(user: u))),
             menuRow(Icons.notifications_none, 'Notifications', () => push(const NotificationsScreen())),

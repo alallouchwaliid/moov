@@ -44,22 +44,35 @@ class RatingSerializer(serializers.Serializer):
     count = serializers.IntegerField()
 
 
+def community_badges(user) -> list:
+    """Écoles dont l'utilisateur est membre vérifié (badges affichés sur son profil)."""
+    from communities.serializers import CommunityBadgeSerializer
+    from communities.services import active_memberships
+
+    memberships = active_memberships(user).select_related("community__university")
+    return CommunityBadgeSerializer([m.community for m in memberships], many=True).data
+
+
 class PublicUserSerializer(serializers.ModelSerializer):
     """Profil visible par les autres membres (carte conducteur, avis…)."""
 
     full_name = serializers.CharField(source="get_full_name", read_only=True)
     rating = serializers.SerializerMethodField()
+    communities = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             "id", "first_name", "last_name", "full_name", "avatar", "bio", "city",
-            "university", "role", "is_verified", "date_joined", "rating",
+            "university", "role", "is_verified", "date_joined", "rating", "communities",
         ]
         read_only_fields = fields
 
     def get_rating(self, obj) -> RatingSerializer:
         return obj.rating_summary()
+
+    def get_communities(self, obj) -> list:
+        return community_badges(obj)
 
 
 class MeSerializer(serializers.ModelSerializer):
@@ -69,18 +82,22 @@ class MeSerializer(serializers.ModelSerializer):
     rating = serializers.SerializerMethodField()
     vehicles = VehicleSerializer(many=True, read_only=True)
     stats = serializers.SerializerMethodField()
+    communities = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             "id", "email", "first_name", "last_name", "full_name", "phone", "avatar",
             "bio", "city", "university", "role", "is_verified", "date_joined",
-            "rating", "stats", "vehicles",
+            "rating", "stats", "vehicles", "communities",
         ]
         read_only_fields = ["id", "email", "is_verified", "date_joined"]
 
     def get_rating(self, obj) -> RatingSerializer:
         return obj.rating_summary()
+
+    def get_communities(self, obj) -> list:
+        return community_badges(obj)
 
     def get_stats(self, obj) -> dict:
         from bookings.models import Booking

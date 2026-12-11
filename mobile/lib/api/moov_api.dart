@@ -15,6 +15,7 @@ class SearchQuery {
     this.verifiedOnly = false,
     this.departureAfter,
     this.ordering = 'departure_time',
+    this.myCommunities = false,
   });
 
   String from;
@@ -25,6 +26,7 @@ class SearchQuery {
   bool verifiedOnly;
   String? departureAfter; // "HH:MM"
   String ordering;
+  bool myCommunities;
 
   SearchQuery copy() => SearchQuery(
         from: from,
@@ -35,6 +37,7 @@ class SearchQuery {
         verifiedOnly: verifiedOnly,
         departureAfter: departureAfter,
         ordering: ordering,
+        myCommunities: myCommunities,
       );
 
   int get activeFilters => (maxPrice != null ? 1 : 0) + (verifiedOnly ? 1 : 0) + (departureAfter != null ? 1 : 0);
@@ -48,6 +51,7 @@ class SearchQuery {
         'verified_only': verifiedOnly ? 'true' : null,
         'departure_after': departureAfter,
         'ordering': ordering,
+        'my_communities': myCommunities ? 'true' : null,
         'page': page,
       };
 }
@@ -155,6 +159,27 @@ class MoovApi {
       api.post('/reviews/', {'trip_id': tripId, 'target_id': targetId, 'rating': rating, 'comment': comment});
 
   static Future<void> reportReview(int id, String reason) => api.post('/reviews/$id/report/', {'reason': reason});
+
+  // --- Communautés (écoles)
+  static Future<List<Community>> communities({String search = ''}) async =>
+      Paged.fromJson(await api.get('/communities/', query: {'search': search}), Community.fromJson).results;
+
+  static Future<List<Membership>> myCommunities() async =>
+      Paged.fromJson(await api.get('/communities/mine/'), Membership.fromJson).results;
+
+  /// Renvoie le message à afficher (et le code en mode développement).
+  static Future<Map<String, dynamic>> requestCommunityCode(int communityId, String email) async =>
+      await api.post('/communities/$communityId/request-code/', {'email': email}) as Map<String, dynamic>;
+
+  static Future<Membership> confirmCommunityCode(int communityId, String email, String code) async =>
+      Membership.fromJson(await api.post('/communities/$communityId/confirm-code/', {'email': email, 'code': code})
+          as Map<String, dynamic>);
+
+  static Future<Membership> sendStudentCard(int communityId, XFile card) async => Membership.fromJson(
+      await api.uploadFile('/communities/$communityId/card/', 'card', await card.readAsBytes(), card.name,
+          method: 'POST') as Map<String, dynamic>);
+
+  static Future<void> leaveCommunity(int communityId) => api.post('/communities/$communityId/leave/');
 
   // --- Notifications
   static Future<List<AppNotification>> notifications() async =>

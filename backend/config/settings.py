@@ -79,6 +79,7 @@ INSTALLED_APPS = [
     "bookings",
     "reviews",
     "notifications",
+    "communities",
 ]
 
 MIDDLEWARE = [
@@ -151,6 +152,8 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Fichiers privés (photos de cartes étudiant) : jamais servis publiquement
+PRIVATE_MEDIA_ROOT = Path(os.environ.get("PRIVATE_MEDIA_ROOT", BASE_DIR / "private_media"))
 # Version web de l'app (Flutter build web), servie sur /app/
 WEBAPP_DIR = Path(os.environ.get("WEBAPP_DIR", BASE_DIR.parent / "webapp"))
 STORAGES = {
@@ -200,3 +203,17 @@ SPECTACULAR_SETTINGS = {
         "BookingStatusEnum": "bookings.models.Booking.Status",
     },
 }
+
+# --- Emails (codes de vérification des communautés)
+# Sans EMAIL_HOST : en développement les emails s'affichent dans la console.
+# Sur PythonAnywhere (compte gratuit) : utiliser le SMTP de Gmail avec un « mot de passe d'application ».
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+if EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_PORT = int(os.environ.get("EMAIL_PORT", 587))
+    EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+    EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+    EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "MOOV <no-reply@moov.ma>")

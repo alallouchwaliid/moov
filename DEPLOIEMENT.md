@@ -37,6 +37,33 @@ Onglet **Web** :
 
 Vérifiez : `https://waliiiiiid.pythonanywhere.com/api/trips/`, `/api/docs/` et `/admin/`.
 
+### Envoi des emails (codes de vérification des communautés)
+
+Pour que les étudiants reçoivent le code à 6 chiffres sur l'email de leur école, il faut un compte d'envoi.
+Les comptes gratuits PythonAnywhere peuvent envoyer des emails **via Gmail** :
+
+1. Créez un compte Gmail dédié (ex. `moov.app.maroc@gmail.com`) et activez la **validation en deux étapes**.
+2. Sur https://myaccount.google.com/apppasswords, créez un **mot de passe d'application** (16 caractères).
+3. Sur PythonAnywhere, ajoutez à la fin de `~/moov/backend/.env` (console Bash : `nano ~/moov/backend/.env`) :
+
+```
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_HOST_USER=moov.app.maroc@gmail.com
+EMAIL_HOST_PASSWORD=le-mot-de-passe-d-application
+DEFAULT_FROM_EMAIL=MOOV <moov.app.maroc@gmail.com>
+```
+
+4. Bouton **Reload** dans l'onglet Web.
+
+Sans cette configuration, la vérification par email affiche une erreur et seule la vérification par carte étudiant fonctionne.
+
+### Communautés (écoles)
+
+La liste des 33 écoles d'ingénieurs et les domaines email de leur université sont créés automatiquement à la mise à jour.
+Pour corriger un domaine ou ajouter une école : `/admin/` → **Communautés** → **Universités**.
+Les cartes étudiant à valider sont dans **Appartenances** (filtre *En attente*) → cocher → action **Valider** ou **Refuser**. La photo est supprimée après la décision.
+
 ### Mettre à jour après un `git push`
 
 ```bash

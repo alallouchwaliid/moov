@@ -7,6 +7,7 @@ import '../../state/auth_provider.dart';
 import '../../theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/common.dart';
+import '../communities/communities_screen.dart';
 import '../profile/vehicles_screen.dart';
 import 'publish_success_screen.dart';
 
@@ -36,6 +37,7 @@ class _PublishScreenState extends State<PublishScreen> {
   bool _smoking = false;
   bool _pets = false;
   bool _autoAccept = false;
+  String _visibility = 'public';
   bool _loading = false;
 
   @override
@@ -60,6 +62,7 @@ class _PublishScreenState extends State<PublishScreen> {
       _smoking = false;
       _pets = false;
       _autoAccept = false;
+      _visibility = 'public';
     });
   }
 
@@ -125,6 +128,7 @@ class _PublishScreenState extends State<PublishScreen> {
         'smoking_allowed': _smoking,
         'pets_allowed': _pets,
         'auto_accept': _autoAccept,
+        'visibility': _visibility,
         'description': _description.text.trim(),
       });
       if (!mounted) return;
@@ -205,6 +209,7 @@ class _PublishScreenState extends State<PublishScreen> {
               ]),
             ),
             _vehicleSection(vehicles, selected),
+            _visibilitySection(user),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               initialValue: _luggage,
@@ -283,6 +288,53 @@ class _PublishScreenState extends State<PublishScreen> {
           child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
       );
+
+  Widget _visibilitySection(User user) {
+    final school = user.communities.isEmpty ? null : user.communities.first;
+    if (school == null) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () async {
+            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunitiesScreen()));
+            if (mounted) await context.read<AuthProvider>().refreshMe();
+          },
+          child: const InfoCallout(
+            icon: Icons.school_outlined,
+            title: 'Réserver ton trajet à ton école ?',
+            text: 'Vérifie ton école (email ou carte étudiant) pour proposer tes trajets seulement à tes camarades. Touche ici.',
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Qui peut voir ce trajet ?', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        SegmentedButton<String>(
+          showSelectedIcon: false,
+          segments: [
+            const ButtonSegment(value: 'public', label: Text('Tous'), icon: Icon(Icons.public, size: 18)),
+            ButtonSegment(value: 'university', label: Text(school.university), icon: const Icon(Icons.account_balance_outlined, size: 18)),
+            ButtonSegment(value: 'school', label: Text(school.shortName), icon: const Icon(Icons.school_outlined, size: 18)),
+          ],
+          selected: {_visibility},
+          onSelectionChanged: (s) => setState(() => _visibility = s.first),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          switch (_visibility) {
+            'school' => 'Visible uniquement par les membres vérifiés de ${school.label}.',
+            'university' => 'Visible uniquement par les membres vérifiés de ${school.university}.',
+            _ => 'Visible par tous les utilisateurs de MOOV.',
+          },
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ]),
+    );
+  }
 
   Widget _vehicleSection(List<Vehicle> vehicles, Vehicle? selected) {
     Future<void> openVehicles() async {

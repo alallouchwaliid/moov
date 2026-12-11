@@ -50,6 +50,10 @@ class BookingSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         trip = attrs["trip"]
         user = self.context["request"].user
+        from communities.services import user_can_see_trip
+
+        if not user_can_see_trip(user, trip):
+            raise serializers.ValidationError("Ce trajet est réservé aux membres vérifiés d'une communauté.")
         if trip.driver_id == user.id:
             raise serializers.ValidationError("Vous ne pouvez pas réserver votre propre trajet.")
         if trip.status != Trip.Status.PUBLISHED or trip.departure_time <= timezone.now():

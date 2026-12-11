@@ -1,4 +1,6 @@
 from django.db import transaction
+from django.db.models import Q
+from django.http import Http404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status, viewsets
@@ -7,6 +9,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from bookings.models import Booking
+from communities.services import active_community_ids, active_university_ids, trip_visibility_q, user_can_see_trip
 from bookings.serializers import BookingSerializer
 from notifications.services import notify
 
@@ -22,7 +25,9 @@ class TripViewSet(viewsets.ModelViewSet):
 
     - `GET /api/trips/` : recherche des trajets publiés à venir (consultable sans compte).
       Filtres : `departure_city`, `arrival_city`, `date` (AAAA-MM-JJ), `departure_after` (HH:MM),
-      `max_price`, `seats`, `verified_only`. Tri : `ordering=departure_time|price_per_seat`.
+      `max_price`, `seats`, `verified_only`, `community`, `university`,
+      `my_communities=true` (seulement mon école et mon université). Tri : `ordering=departure_time|price_per_seat`.
+      Les trajets réservés à une école ou une université ne sont visibles que de ses membres vérifiés.
     - `GET /api/trips/mine/` : trajets publiés par le conducteur connecté.
     - `POST /api/trips/{id}/cancel/` et `/complete/` : actions du conducteur.
     """
@@ -39,12 +44,29 @@ class TripViewSet(viewsets.ModelViewSet):
         return [permissions.IsAuthenticated(), IsDriverOrReadOnly()]
 
     def get_queryset(self):
-        qs = Trip.objects.with_availability().select_related("driver", "vehicle")
+        qs = Trip.objects.with_availability().select_related("driver", "vehicle", "community__university")
+        user = self.request.user
         if self.action == "list":
-            return qs.filter(status=Trip.Status.PUBLISHED, departure_time__gt=timezone.now(), driver__is_active=True)
+            qs = qs.filter(status=Trip.Status.PUBLISHED, departure_time__gt=timezone.now(), driver__is_active=True)
+            qs = qs.filter(trip_visibility_q(user))
+            if self.request.query_params.get("my_communities") in ("1", "true"):
+                qs = qs.filter(
+                    Q(community_id__in=active_community_ids(user))
+                    | Q(community__university_id__in=active_university_ids(user))
+                )
+            return qs
         if self.action == "mine":
             return qs.filter(driver=self.request.user)
         return qs
+
+    def get_object(self):
+        trip = super().get_object()
+        user = self.request.user
+        # Un passager qui a réservé garde l'accès, même s'il a quitté la communauté depuis.
+        has_booking = user.is_authenticated and trip.bookings.filter(passenger=user).exists()
+        if not (user_can_see_trip(user, trip) or has_booking):
+            raise Http404
+        return trip
 
     def perform_create(self, serializer):
         serializer.save(driver=self.request.user)

@@ -14,3 +14,4 @@ mobile/.flutter-plugins*
 mobile/.packages
 *.apk
 *.iml
+backend/private_media/

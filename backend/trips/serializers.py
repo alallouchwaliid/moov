@@ -3,6 +3,9 @@ from rest_framework import serializers
 
 from accounts.models import Vehicle
 from accounts.serializers import PublicUserSerializer, VehicleSerializer
+from communities.models import Community
+from communities.serializers import CommunityBadgeSerializer
+from communities.services import active_community_ids
 
 from .models import SavedRoute, Trip
 
@@ -12,6 +15,10 @@ class TripSerializer(serializers.ModelSerializer):
     vehicle = VehicleSerializer(read_only=True)
     vehicle_id = serializers.PrimaryKeyRelatedField(
         source="vehicle", queryset=Vehicle.objects.all(), write_only=True, required=False, allow_null=True
+    )
+    community = CommunityBadgeSerializer(read_only=True)
+    community_id = serializers.PrimaryKeyRelatedField(
+        source="community", queryset=Community.objects.all(), write_only=True, required=False, allow_null=True
     )
     available_seats = serializers.SerializerMethodField()
     is_driver = serializers.SerializerMethodField()
@@ -24,6 +31,7 @@ class TripSerializer(serializers.ModelSerializer):
             "departure_city", "departure_place", "arrival_city", "arrival_place",
             "departure_time", "arrival_time", "seats_total", "available_seats", "price_per_seat",
             "luggage", "smoking_allowed", "pets_allowed", "auto_accept", "description",
+            "visibility", "community", "community_id",
             "status", "is_driver", "my_booking", "created_at",
         ]
         read_only_fields = ["id", "status", "created_at"]
@@ -69,6 +77,20 @@ class TripSerializer(serializers.ModelSerializer):
                 attrs.get("departure_place", getattr(instance, "departure_place", "")) == \
                 attrs.get("arrival_place", getattr(instance, "arrival_place", "")):
             raise serializers.ValidationError("Le départ et l'arrivée doivent être différents.")
+
+        # Trajet réservé à une école / une université : le conducteur doit en être membre vérifié.
+        visibility = attrs.get("visibility", instance.visibility if instance else Trip.Visibility.PUBLIC)
+        community = attrs.get("community", instance.community if instance else None)
+        if visibility != Trip.Visibility.PUBLIC:
+            mine = active_community_ids(self.context["request"].user)
+            if community is None and mine:
+                community = Community.objects.get(pk=sorted(mine)[0])
+                attrs["community"] = community
+            if community is None or community.id not in mine:
+                raise serializers.ValidationError({
+                    "visibility": "Pour réserver ce trajet à ton école ou ton université, "
+                    "vérifie d'abord ton appartenance à une communauté (Profil → Mes communautés)."
+                })
 
         if instance and "seats_total" in attrs:
             booked = instance.seats_total - instance.compute_available_seats()

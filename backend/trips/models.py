@@ -21,6 +21,11 @@ class Trip(models.Model):
         CANCELLED = "cancelled", "Annulé"
         COMPLETED = "completed", "Terminé"
 
+    class Visibility(models.TextChoices):
+        PUBLIC = "public", "Tout le monde"
+        UNIVERSITY = "university", "Mon université"
+        SCHOOL = "school", "Mon école"
+
     class Luggage(models.TextChoices):
         NONE = "none", "Aucun bagage"
         SMALL = "small", "Petit bagage"
@@ -54,6 +59,14 @@ class Trip(models.Model):
     )
     description = models.TextField("informations complémentaires", max_length=500, blank=True)
     status = models.CharField("statut", max_length=10, choices=Status.choices, default=Status.PUBLISHED, db_index=True)
+    visibility = models.CharField(
+        "visible par", max_length=12, choices=Visibility.choices, default=Visibility.PUBLIC, db_index=True
+    )
+    community = models.ForeignKey(
+        "communities.Community", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="trips", verbose_name="communauté",
+        help_text="École du conducteur, utilisée quand le trajet est réservé à son école ou son université.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

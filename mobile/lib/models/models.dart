@@ -52,6 +52,7 @@ class User {
     this.tripsAsDriver = 0,
     this.tripsAsPassenger = 0,
     this.vehicles = const [],
+    this.communities = const [],
   });
 
   final int id;
@@ -71,6 +72,7 @@ class User {
   final int tripsAsDriver;
   final int tripsAsPassenger;
   final List<Vehicle> vehicles;
+  final List<CommunityBadge> communities;
 
   String get fullName => '$firstName $lastName'.trim();
   String get initials =>
@@ -99,6 +101,9 @@ class User {
       tripsAsPassenger: stats?['trips_as_passenger'] as int? ?? 0,
       vehicles: (j['vehicles'] as List<dynamic>? ?? [])
           .map((v) => Vehicle.fromJson(v as Map<String, dynamic>))
+          .toList(),
+      communities: (j['communities'] as List<dynamic>? ?? [])
+          .map((c) => CommunityBadge.fromJson(c as Map<String, dynamic>))
           .toList(),
     );
   }
@@ -133,6 +138,8 @@ class Trip {
     this.status = 'published',
     this.isDriver = false,
     this.myBooking,
+    this.visibility = 'public',
+    this.community,
   });
 
   final int id;
@@ -155,6 +162,15 @@ class Trip {
   final String status;
   final bool isDriver;
   final MyBooking? myBooking;
+  final String visibility; // public | university | school
+  final CommunityBadge? community;
+
+  bool get isRestricted => visibility != 'public';
+  String get visibilityLabel => switch (visibility) {
+        'school' => 'Réservé à ${community?.label ?? 'mon école'}',
+        'university' => 'Réservé à ${community?.university ?? 'mon université'}',
+        _ => 'Ouvert à tous',
+      };
 
   String get route => '$departureCity → $arrivalCity';
   bool get isPublished => status == 'published';
@@ -188,6 +204,8 @@ class Trip {
       myBooking: mb == null
           ? null
           : MyBooking(id: mb['id'] as int, status: mb['status'] as String, reference: mb['reference'] as String),
+      visibility: j['visibility'] as String? ?? 'public',
+      community: j['community'] == null ? null : CommunityBadge.fromJson(j['community'] as Map<String, dynamic>),
     );
   }
 }
@@ -353,4 +371,105 @@ class Paged<T> {
       results: (map['results'] as List<dynamic>).map((e) => parse(e as Map<String, dynamic>)).toList(),
     );
   }
+}
+
+/// Badge court d'une école (profil, carte trajet).
+class CommunityBadge {
+  CommunityBadge({required this.id, required this.shortName, required this.city, required this.label, this.university = ''});
+
+  final int id;
+  final String shortName;
+  final String city;
+  final String label;
+  final String university;
+
+  factory CommunityBadge.fromJson(Map<String, dynamic> j) => CommunityBadge(
+        id: j['id'] as int,
+        shortName: j['short_name'] as String? ?? '',
+        city: j['city'] as String? ?? '',
+        label: j['label'] as String? ?? '',
+        university: j['university'] as String? ?? '',
+      );
+}
+
+/// Une école = une communauté, rattachée à une université.
+class Community {
+  Community({
+    required this.id,
+    required this.name,
+    required this.shortName,
+    required this.city,
+    required this.label,
+    required this.universityName,
+    required this.universityShort,
+    this.domains = const [],
+    this.membersCount = 0,
+  });
+
+  final int id;
+  final String name;
+  final String shortName;
+  final String city;
+  final String label;
+  final String universityName;
+  final String universityShort;
+  final List<String> domains;
+  final int membersCount;
+
+  String get domainsText => domains.map((d) => '@$d').join(', ');
+
+  factory Community.fromJson(Map<String, dynamic> j) {
+    final u = j['university'] as Map<String, dynamic>? ?? const {};
+    return Community(
+      id: j['id'] as int,
+      name: j['name'] as String? ?? '',
+      shortName: j['short_name'] as String? ?? '',
+      city: j['city'] as String? ?? '',
+      label: j['label'] as String? ?? '',
+      universityName: u['name'] as String? ?? '',
+      universityShort: u['short_name'] as String? ?? '',
+      domains: (u['domains'] as List<dynamic>? ?? []).map((d) => d.toString()).toList(),
+      membersCount: j['members_count'] as int? ?? 0,
+    );
+  }
+}
+
+class Membership {
+  Membership({
+    required this.id,
+    required this.community,
+    required this.status,
+    required this.method,
+    this.schoolEmail = '',
+    this.isActive = false,
+    this.hasCard = false,
+    this.rejectionReason = '',
+    this.expiresAt,
+  });
+
+  final int id;
+  final Community community;
+  final String status; // pending | verified | rejected
+  final String method; // email | card
+  final String schoolEmail;
+  final bool isActive;
+  final bool hasCard;
+  final String rejectionReason;
+  final DateTime? expiresAt;
+
+  bool get isPending => status == 'pending';
+  bool get isRejected => status == 'rejected';
+  bool get isExpired => status == 'verified' && !isActive;
+
+  factory Membership.fromJson(Map<String, dynamic> j) => Membership(
+        id: j['id'] as int,
+        community: Community.fromJson(j['community'] as Map<String, dynamic>),
+        status: j['status'] as String? ?? 'pending',
+        method: j['method'] as String? ?? 'email',
+        schoolEmail: j['school_email'] as String? ?? '',
+        isActive: j['is_active'] as bool? ?? false,
+        hasCard: j['has_card'] as bool? ?? false,
+        rejectionReason: j['rejection_reason'] as String? ?? '',
+        expiresAt: _date(j['expires_at']),
+      );
 }

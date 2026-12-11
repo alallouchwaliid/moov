@@ -16,6 +16,8 @@ class Notification(models.Model):
         TRIP_CANCELLED = "trip_cancelled", "Trajet annulé"
         REVIEW_REQUEST = "review_request", "Avis à laisser"
         REVIEW_RECEIVED = "review_received", "Avis reçu"
+        COMMUNITY_VERIFIED = "community_verified", "Communauté validée"
+        COMMUNITY_REJECTED = "community_rejected", "Vérification refusée"
 
     recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications")
     kind = models.CharField(max_length=20, choices=Kind.choices)

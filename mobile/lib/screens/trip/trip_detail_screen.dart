@@ -115,6 +115,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
         const SizedBox(height: 14),
         Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
           if (t.driver.isVerified) const Pill.green('Identité vérifiée', icon: Icons.verified_user_outlined),
+          for (final c in t.driver.communities) CommunityPill(c),
+          if (t.isRestricted)
+            Pill(t.visibilityLabel, icon: Icons.lock_outline, color: MoovColors.green, background: MoovColors.greenSoft),
           if (t.vehicle != null) Text(t.vehicle!.label, style: muted),
         ]),
         const SizedBox(height: 16),

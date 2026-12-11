@@ -462,6 +462,15 @@ class TripCard extends StatelessWidget {
               Pill(plural(t.availableSeats, 'place'), icon: Icons.people_outline),
             ],
           ),
+          if (t.isRestricted || t.driver.communities.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              if (t.isRestricted)
+                Pill(t.visibilityLabel, icon: Icons.lock_outline, color: MoovColors.green, background: MoovColors.greenSoft)
+              else
+                CommunityPill(t.driver.communities.first),
+            ]),
+          ],
         ],
       ),
     );
@@ -496,4 +505,13 @@ Future<bool> confirmDialog(BuildContext context,
     ),
   );
   return result ?? false;
+}
+
+/// Pastille « 🎓 ENSA Marrakech » d'une école vérifiée.
+class CommunityPill extends StatelessWidget {
+  const CommunityPill(this.community, {super.key});
+  final CommunityBadge community;
+
+  @override
+  Widget build(BuildContext context) => Pill(community.label, icon: Icons.school_outlined);
 }
