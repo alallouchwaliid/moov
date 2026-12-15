@@ -225,3 +225,7 @@ EMAIL_CONFIGURED = bool(EMAIL_HOST and EMAIL_HOST_USER)
 DEFAULT_FROM_EMAIL = os.environ.get(
     "DEFAULT_FROM_EMAIL", f"MOOV <{EMAIL_HOST_USER}>" if EMAIL_HOST_USER else "MOOV <no-reply@moov.ma>"
 )
+# Adresse publique du site (liens dans les emails, ex. bouton « Copier le code »).
+SITE_URL = os.environ.get(
+    "SITE_URL", "http://localhost:8000" if DEBUG else "https://waliiiiiid.pythonanywhere.com"
+).rstrip("/")

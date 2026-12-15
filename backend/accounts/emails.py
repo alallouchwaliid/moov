@@ -25,6 +25,8 @@ def send_code_email(*, to, subject, first_name, title, intro, code, badge="", ti
         "safe_note": safe_note,
         "to": to,
         "logo_cid": LOGO_CID if has_logo else "",
+        # Le code est après le # : il reste dans le navigateur, jamais transmis au serveur.
+        "copy_url": f"{settings.SITE_URL}/copier/#{code}",
     }
     text = (
         f"Bonjour {first_name},\n\n{intro}\n\nTon code : {code}\n\n"

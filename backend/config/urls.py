@@ -4,7 +4,7 @@ from django.contrib import admin
 from django.http import Http404
 from django.urls import include, path, re_path
 from django.views.static import serve
-from django.views.generic import RedirectView
+from django.views.generic import RedirectView, TemplateView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 admin.site.site_header = "MOOV — Administration"
@@ -32,6 +32,8 @@ urlpatterns = [
     path("", RedirectView.as_view(url="/app/", permanent=False)),
     path("app/", webapp, name="webapp"),
     re_path(r"^app/(?P<path>.+)$", webapp),
+    # Bouton « Copier le code » des emails (le code reste après le #, jamais envoyé au serveur).
+    path("copier/", TemplateView.as_view(template_name="copy_code.html"), name="copy-code"),
     path("admin/", admin.site.urls),
     path("api/auth/", include("accounts.urls_auth")),
     path("api/", include("accounts.urls")),

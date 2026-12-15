@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>MOOV – Copier le code</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         background: #F7F8FD; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #17263E; padding: 24px; }
+  .card { width: 100%; max-width: 420px; background: #fff; border: 1px solid #E0E8FA; border-radius: 20px; overflow: hidden; }
+  .head { background: #1E4598; color: #fff; padding: 22px 26px; }
+  .head b { font-size: 24px; letter-spacing: 2px; }
+  .head div { color: #C9D6F5; font-size: 13px; }
+  .body { padding: 26px; text-align: center; }
+  .label { font-size: 13px; font-weight: 700; color: #5A667C; text-transform: uppercase; letter-spacing: 1px; }
+  .code { margin: 10px 0 22px; background: #E9EFFF; border: 1px solid #E0E8FA; border-radius: 16px; padding: 18px 8px;
+          font-family: 'Courier New', monospace; font-size: 38px; font-weight: 800; letter-spacing: 10px; color: #1E4598;
+          user-select: all; -webkit-user-select: all; }
+  button, a.btn { display: block; width: 100%; border: 0; border-radius: 999px; padding: 15px; font-size: 16px; font-weight: 700;
+          cursor: pointer; text-decoration: none; font-family: inherit; }
+  button { background: #1E4598; color: #fff; }
+  button.done { background: #147A50; }
+  a.btn { margin-top: 12px; background: #E9EFFF; color: #1E4598; }
+  .msg { margin-top: 16px; font-size: 14px; color: #5A667C; line-height: 20px; }
+  .error { color: #B9251C; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="head"><b>MOOV</b><div>Partagez le trajet, partagez le coût.</div></div>
+  <div class="body" id="ok" hidden>
+    <div class="label">Ton code</div>
+    <div class="code" id="code"></div>
+    <button id="copy" type="button">📋 Copier le code</button>
+    <a class="btn" href="/app/">Ouvrir MOOV</a>
+    <div class="msg" id="msg">Colle-le ensuite dans l'application MOOV. Il est valable 15 minutes.</div>
+  </div>
+  <div class="body" id="bad" hidden>
+    <div class="msg error">Ce lien ne contient pas de code valide. Recopie le code directement depuis l'email.</div>
+  </div>
+</div>
+<script>
+  // Le code est dans l'ancre (#123456) : il n'est jamais envoyé au serveur.
+  const code = decodeURIComponent(location.hash.slice(1)).replace(/\D/g, '');
+  const button = document.getElementById('copy');
+  const msg = document.getElementById('msg');
+
+  function fallbackCopy() {
+    const area = document.createElement('textarea');
+    area.value = code; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0';
+    document.body.appendChild(area); area.select(); area.setSelectionRange(0, code.length);
+    const ok = document.execCommand('copy'); area.remove(); return ok;
+  }
+
+  async function copy() {
+    let ok = false;
+    try { await navigator.clipboard.writeText(code); ok = true; } catch (e) { try { ok = fallbackCopy(); } catch (e2) {} }
+    if (ok) {
+      button.textContent = '✓ Code copié';
+      button.classList.add('done');
+      msg.textContent = "C'est copié ! Retourne dans MOOV et colle-le dans le champ du code.";
+    } else {
+      msg.textContent = "Ton navigateur bloque la copie automatique : appuie longuement sur le code pour le copier.";
+    }
+    return ok;
+  }
+
+  if (/^\d{6}$/.test(code)) {
+    document.getElementById('code').textContent = code;
+    document.getElementById('ok').hidden = false;
+    button.addEventListener('click', copy);
+    // Essai de copie directe à l'ouverture (fonctionne sur la plupart des navigateurs récents).
+    navigator.clipboard && navigator.clipboard.writeText(code).then(() => {
+      button.textContent = '✓ Code copié';
+      button.classList.add('done');
+      msg.textContent = "C'est copié ! Retourne dans MOOV et colle-le dans le champ du code.";
+    }).catch(() => {});
+  } else {
+    document.getElementById('bad').hidden = false;
+  }
+</script>
+</body>
+</html>
