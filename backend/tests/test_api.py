@@ -18,13 +18,12 @@ class BaseAPITest(APITestCase):
     def register(self, email, first="Amira", last="Test", school=True):
         res = self.client.post("/api/auth/register/", {
             "email": email, "password": PASSWORD, "first_name": first, "last_name": last, "phone": "+212612345678",
+            "community_id": self.school().id,
         }, format="json")
         self.assertEqual(res.status_code, 201, res.data)
         if school:
             # MOOV est fermé par école : tout le monde est membre vérifié de la même école.
-            membership = Membership(
-                user=User.objects.get(email=email), community=self.school(), method=Membership.Method.EMAIL
-            )
+            membership = Membership.objects.get(user__email=email, community=self.school())
             membership.mark_verified(Membership.Method.EMAIL)
             membership.save()
         return res.data
@@ -58,14 +57,47 @@ class AuthTests(BaseAPITest):
         patch = self.client.patch("/api/me/", {"bio": "Basée à Rabat."}, format="json")
         self.assertEqual(patch.data["bio"], "Basée à Rabat.")
 
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", DEBUG=True)
+    def test_register_requires_student_email_of_the_school(self):
+        school = self.school()
+        base = {"password": PASSWORD, "first_name": "Sara", "last_name": "B", "community_id": school.id}
+        # Email personnel refusé
+        res = self.client.post("/api/auth/register/", {**base, "email": "sara@gmail.com"}, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("@um6p.ma", str(res.data["email"]))
+        # Email d'une autre université refusé
+        res = self.client.post("/api/auth/register/", {**base, "email": "sara@uca.ac.ma"}, format="json")
+        self.assertEqual(res.status_code, 400)
+        # École obligatoire
+        res = self.client.post("/api/auth/register/", {**base, "email": "sara@um6p.ma", "community_id": None}, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("community_id", res.data)
+        # Email étudiant accepté : le code part tout de suite, l'école reste à vérifier
+        res = self.client.post("/api/auth/register/", {**base, "email": "Sara@UM6P.ma"}, format="json")
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertTrue(res.data["school_code"]["sent"])
+        self.assertEqual(mail.outbox[0].to, ["sara@um6p.ma"])
+        membership = Membership.objects.get(user__email="sara@um6p.ma")
+        self.assertEqual(membership.community, school)
+        self.assertFalse(membership.is_active)
+        # Le code reçu valide l'école
+        self.auth(res.data)
+        res = self.client.post(f"/api/communities/{school.id}/confirm-code/",
+                               {"email": "sara@um6p.ma", "code": res.data["school_code"]["dev_code"]}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        membership.refresh_from_db()
+        self.assertTrue(membership.is_active)
+
     def test_duplicate_email_and_bad_phone(self):
         self.register("a@um6p.ma")
         res = self.client.post("/api/auth/register/", {
             "email": "A@um6p.ma", "password": PASSWORD, "first_name": "x", "last_name": "y",
+            "community_id": self.school().id,
         }, format="json")
         self.assertEqual(res.status_code, 400)
         res = self.client.post("/api/auth/register/", {
             "email": "b@um6p.ma", "password": PASSWORD, "first_name": "x", "last_name": "y", "phone": "0612345678",
+            "community_id": self.school().id,
         }, format="json")
         self.assertEqual(res.status_code, 400)
         self.assertIn("phone", res.data)
@@ -89,6 +121,7 @@ class PasswordResetTests(BaseAPITest):
 
     def test_reset_flow(self):
         tokens = self.register("reset@um6p.ma", school=False)
+        mail.outbox.clear()  # l'inscription a déjà envoyé le code de l'école
         code = self.ask_code("Reset@um6p.ma")
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn(code, mail.outbox[0].subject)

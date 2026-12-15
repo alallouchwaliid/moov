@@ -38,9 +38,8 @@ class CommunityTests(APITestCase):
         self.emi = Community.objects.get(short_name="EMI")
 
     def login(self, email):
-        res = self.client.post("/api/auth/register/", {
-            "email": email, "password": PASSWORD, "first_name": "Test", "last_name": "User",
-        }, format="json")
+        User.objects.create_user(email=email, password=PASSWORD, first_name="Test", last_name="User")
+        res = self.client.post("/api/auth/login/", {"email": email, "password": PASSWORD}, format="json")
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {res.data['access']}")
         return User.objects.get(email=email)
 

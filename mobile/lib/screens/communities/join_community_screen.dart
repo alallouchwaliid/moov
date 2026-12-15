@@ -9,8 +9,23 @@ import '../../widgets/common.dart';
 
 /// Vérifier son appartenance à une école : email de l'école (code) ou carte étudiant.
 class JoinCommunityScreen extends StatefulWidget {
-  const JoinCommunityScreen({super.key, required this.community});
+  const JoinCommunityScreen({
+    super.key,
+    required this.community,
+    this.initialEmail,
+    this.codeAlreadySent = false,
+    this.info,
+    this.devCode,
+  });
   final Community community;
+
+  /// Email étudiant déjà connu (celui de l'inscription).
+  final String? initialEmail;
+
+  /// Le code a déjà été envoyé (à l'inscription) : on ouvre directement la saisie du code.
+  final bool codeAlreadySent;
+  final String? info;
+  final String? devCode;
 
   @override
   State<JoinCommunityScreen> createState() => _JoinCommunityScreenState();
@@ -29,6 +44,15 @@ class _JoinCommunityScreenState extends State<JoinCommunityScreen> {
   XFile? _card;
 
   Community get c => widget.community;
+
+  @override
+  void initState() {
+    super.initState();
+    _email.text = widget.initialEmail ?? '';
+    _codeSent = widget.codeAlreadySent;
+    _info = widget.info;
+    if (widget.devCode != null) _code.text = widget.devCode!;
+  }
 
   @override
   void dispose() {

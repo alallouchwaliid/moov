@@ -1,10 +1,4 @@
-import logging
-from datetime import timedelta
-
-from django.conf import settings
-from django.core.mail import send_mail
 from django.db.models import Count, Q
-from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
@@ -15,8 +9,6 @@ from rest_framework.response import Response
 from notifications.services import notify
 
 from .models import Community, EmailVerification, Membership
-
-logger = logging.getLogger(__name__)
 from .serializers import (
     CardSerializer,
     CommunitySerializer,
@@ -24,9 +16,7 @@ from .serializers import (
     MembershipSerializer,
     RequestCodeSerializer,
 )
-
-MAX_CODES_PER_WINDOW = 3
-CODE_WINDOW = timedelta(minutes=10)
+from .services import send_school_code
 
 
 class CommunityViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
@@ -95,46 +85,8 @@ class CommunityViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewset
                 "Utilise ton email de l'école, ou vérifie-toi avec ta carte étudiant."
             })
 
-        if not settings.DEBUG and not settings.EMAIL_CONFIGURED:
-            logger.error("Code demandé mais aucun serveur SMTP n'est configuré (EMAIL_HOST / EMAIL_HOST_USER).")
-            return Response(
-                {"detail": "L'envoi d'emails n'est pas encore activé sur MOOV. "
-                 "Vérifie-toi avec ta carte étudiant en attendant."},
-                status=status.HTTP_503_SERVICE_UNAVAILABLE,
-            )
-
-        recent = EmailVerification.objects.filter(user=request.user, created_at__gte=timezone.now() - CODE_WINDOW)
-        if recent.count() >= MAX_CODES_PER_WINDOW:
-            return Response(
-                {"detail": "Trop de codes demandés. Réessaie dans quelques minutes."},
-                status=status.HTTP_429_TOO_MANY_REQUESTS,
-            )
-
-        verification, code = EmailVerification.create_for(request.user, community, email)
-        try:
-            send_mail(
-                subject=f"MOOV – ton code de vérification : {code}",
-                message=(
-                    f"Bonjour {request.user.first_name},\n\n"
-                    f"Ton code pour rejoindre la communauté {community} sur MOOV est : {code}\n\n"
-                    "Il est valable 15 minutes. Si tu n'as rien demandé, ignore cet email.\n\n"
-                    "— L'équipe MOOV"
-                ),
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[email],
-            )
-        except Exception:  # serveur d'envoi indisponible ou mal configuré
-            logger.exception("Échec de l'envoi du code de vérification à %s", email)
-            verification.delete()
-            return Response(
-                {"detail": "L'envoi de l'email a échoué. Réessaie plus tard ou vérifie-toi avec ta carte étudiant."},
-                status=status.HTTP_503_SERVICE_UNAVAILABLE,
-            )
-
-        data = {"detail": f"Code envoyé à {email}. Il est valable 15 minutes (regarde aussi dans les spams)."}
-        if settings.DEBUG:
-            data["dev_code"] = code  # uniquement en développement, pour tester sans boîte mail
-        return Response(data)
+        data, code_status = send_school_code(request.user, community, email)
+        return Response(data, status=code_status)
 
     @extend_schema(request=ConfirmCodeSerializer, responses=MembershipSerializer)
     @action(detail=True, methods=["post"], url_path="confirm-code")

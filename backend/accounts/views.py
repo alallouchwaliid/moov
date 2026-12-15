@@ -33,21 +33,26 @@ logger = logging.getLogger(__name__)
 
 
 class RegisterView(generics.CreateAPIView):
-    """Inscription par email + mot de passe. Renvoie directement les tokens JWT."""
+    """Inscription avec l'email étudiant + l'école. Envoie aussitôt le code de vérification
+    à cet email et renvoie directement les tokens JWT."""
 
     serializer_class = RegisterSerializer
     permission_classes = [permissions.AllowAny]
 
     def create(self, request, *args, **kwargs):
+        from communities.services import send_school_code
+
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         refresh = RefreshToken.for_user(user)
+        code_data, code_status = send_school_code(user, user.registered_community, user.email)
         return Response(
             {
                 "user": MeSerializer(user, context={"request": request}).data,
                 "access": str(refresh.access_token),
                 "refresh": str(refresh),
+                "school_code": {**code_data, "sent": code_status == 200},
             },
             status=status.HTTP_201_CREATED,
         )

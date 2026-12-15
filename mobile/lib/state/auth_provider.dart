@@ -13,6 +13,9 @@ class AuthProvider extends ChangeNotifier {
   /// École choisie à l'inscription : proposée directement pour la vérification.
   Community? chosenSchool;
 
+  /// Réponse du serveur sur le code envoyé à l'email étudiant juste après l'inscription.
+  Map<String, dynamic>? signupCode;
+
   User? get user => _user;
 
   /// MOOV est réservé aux membres vérifiés d'une école.
@@ -49,7 +52,9 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> register(Map<String, dynamic> data, {Community? school}) async {
     chosenSchool = school;
-    await _applyAuthResponse(await MoovApi.register(data));
+    final res = await MoovApi.register({...data, if (school != null) 'community_id': school.id});
+    signupCode = res['school_code'] as Map<String, dynamic>?;
+    await _applyAuthResponse(res);
   }
 
   Future<void> logout() async {
@@ -64,6 +69,7 @@ class AuthProvider extends ChangeNotifier {
     await api.clearTokens();
     _user = null;
     chosenSchool = null;
+    signupCode = null;
     notifyListeners();
   }
 

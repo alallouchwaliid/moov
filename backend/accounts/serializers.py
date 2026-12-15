@@ -18,25 +18,53 @@ class VehicleSerializer(serializers.ModelSerializer):
 
 
 class RegisterSerializer(serializers.ModelSerializer):
+    """Inscription avec l'email étudiant : son domaine doit être celui de l'école choisie."""
+
     password = serializers.CharField(write_only=True, min_length=8, style={"input_type": "password"})
+    community_id = serializers.IntegerField(write_only=True)
 
     class Meta:
         model = User
-        fields = ["id", "email", "password", "first_name", "last_name", "phone", "role"]
+        fields = ["id", "email", "password", "first_name", "last_name", "phone", "role", "community_id"]
         extra_kwargs = {"first_name": {"required": True}, "last_name": {"required": True}}
 
     def validate_email(self, value):
-        value = value.lower()
+        value = value.strip().lower()
         if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError("Un compte existe déjà avec cet email.")
         return value
 
+    def validate_community_id(self, value):
+        from communities.models import Community
+
+        community = Community.objects.filter(pk=value, is_active=True).select_related("university").first()
+        if community is None:
+            raise serializers.ValidationError("Choisis ton école dans la liste.")
+        return community
+
     def validate(self, attrs):
-        password_validation.validate_password(attrs["password"], User(**{k: v for k, v in attrs.items() if k != "password"}))
+        community = attrs["community_id"]
+        university = community.university
+        if not university.accepts_email(attrs["email"]):
+            domains = ", ".join(f"@{d}" for d in university.domains) or "aucun domaine configuré"
+            raise serializers.ValidationError({
+                "email": f"Utilise ton email étudiant de {university.short_name} ({domains})."
+            })
+        user_fields = {k: v for k, v in attrs.items() if k not in ("password", "community_id")}
+        password_validation.validate_password(attrs["password"], User(**user_fields))
         return attrs
 
     def create(self, validated_data):
-        return User.objects.create_user(**validated_data)
+        from communities.models import Membership
+
+        community = validated_data.pop("community_id")
+        user = User.objects.create_user(**validated_data)
+        # L'école reste « à vérifier » tant que l'étudiant n'a pas saisi le code reçu sur son email étudiant.
+        Membership.objects.create(
+            user=user, community=community, method=Membership.Method.EMAIL, school_email=user.email
+        )
+        user.registered_community = community
+        return user
 
 
 class RatingSerializer(serializers.Serializer):

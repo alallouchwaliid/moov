@@ -27,6 +27,17 @@ class _SchoolGateScreenState extends State<SchoolGateScreen> {
   void initState() {
     super.initState();
     _load();
+    // Juste après l'inscription : le code est déjà parti sur l'email étudiant, on ouvre sa saisie.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final auth = context.read<AuthProvider>();
+      final sent = auth.signupCode;
+      final school = auth.chosenSchool;
+      auth.signupCode = null;
+      if (sent != null && sent['sent'] == true && school != null) {
+        _verify(school, codeSent: true, info: sent['detail'] as String?, devCode: sent['dev_code']?.toString());
+      }
+    });
   }
 
   Future<void> _load() async {
@@ -52,9 +63,21 @@ class _SchoolGateScreenState extends State<SchoolGateScreen> {
     }
   }
 
-  Future<void> _verify(Community school) async {
-    final ok = await Navigator.of(context)
-        .push<bool>(MaterialPageRoute(builder: (_) => JoinCommunityScreen(community: school)));
+  Future<void> _verify(Community school, {bool codeSent = false, String? info, String? devCode}) async {
+    final email = context.read<AuthProvider>().user?.email;
+    final accepted = email != null && school.domains.any((d) {
+      final host = email.split('@').last.toLowerCase();
+      return host == d || host.endsWith('.$d');
+    });
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => JoinCommunityScreen(
+        community: school,
+        initialEmail: accepted ? email : null,
+        codeAlreadySent: codeSent,
+        info: info,
+        devCode: devCode,
+      ),
+    ));
     if (ok == true && mounted) await _refresh();
   }
 
@@ -115,7 +138,11 @@ class _SchoolGateScreenState extends State<SchoolGateScreen> {
                     m.community,
                     m.isExpired
                         ? 'Nouvelle année : vérifie-toi à nouveau'
-                        : (m.rejectionReason.isNotEmpty ? 'Refusé : ${m.rejectionReason}' : 'Vérification à terminer'),
+                        : (m.rejectionReason.isNotEmpty
+                            ? 'Refusé : ${m.rejectionReason}'
+                            : (m.schoolEmail.isNotEmpty
+                                ? 'Entre le code envoyé à ${m.schoolEmail}'
+                                : 'Vérification à terminer')),
                     onTap: () => _verify(m.community),
                   ),
                 const SizedBox(height: 8),

@@ -60,6 +60,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
+  /// L'email doit appartenir au domaine de l'école choisie (ou à un de ses sous-domaines).
+  String? _validateStudentEmail(String? v) {
+    final email = (v ?? '').trim().toLowerCase();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) return 'Adresse email invalide.';
+    final school = _school;
+    if (school == null || school.domains.isEmpty) return null;
+    final host = email.split('@').last;
+    final ok = school.domains.any((d) => host == d || host.endsWith('.$d'));
+    return ok ? null : 'Utilise ton email étudiant (${school.domainsText}).';
+  }
+
   Future<void> _submit() async {
     final valid = _form.currentState!.validate();
     setState(() => _schoolMissing = _school == null);
@@ -99,7 +110,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Rejoins la communauté MOOV de ton école.',
+                const Text('Rejoins la communauté MOOV de ton école avec ton email étudiant.',
                     style: TextStyle(fontSize: 16, color: MoovColors.muted)),
                 const SizedBox(height: 22),
                 InkWell(
@@ -143,9 +154,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 TextFormField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Adresse email', prefixIcon: Icon(Icons.mail_outline)),
-                  validator: (v) =>
-                      RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch((v ?? '').trim()) ? null : 'Adresse email invalide.',
+                  autocorrect: false,
+                  decoration: InputDecoration(
+                    labelText: 'Email étudiant',
+                    hintText: _school == null || _school!.domains.isEmpty
+                        ? 'prenom.nom@ecole.ma'
+                        : 'prenom.nom@${_school!.domains.first}',
+                    helperText: _school == null || _school!.domains.isEmpty
+                        ? 'L’adresse fournie par ton école. Tu recevras un code pour la confirmer.'
+                        : 'Adresse ${_school!.domainsText} uniquement. Tu recevras un code pour la confirmer.',
+                    helperMaxLines: 2,
+                    prefixIcon: const Icon(Icons.mail_outline),
+                  ),
+                  validator: _validateStudentEmail,
                 ),
                 gap,
                 TextFormField(
