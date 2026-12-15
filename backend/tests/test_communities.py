@@ -141,36 +141,44 @@ class CommunityTests(APITestCase):
             data.update(kw)
             return data
 
-        # Conducteur non vérifié : ne peut pas réserver le trajet à son école
+        # Conducteur non vérifié : ne peut rien publier
         self.login("driver@gmail.com")
-        res = self.client.post("/api/trips/", trip_payload(visibility="school"), format="json")
+        res = self.client.post("/api/trips/", trip_payload(), format="json")
         self.assertEqual(res.status_code, 400)
+        self.assertIn("community_id", res.data)
         self.verify_by_email(self.ensa_mkch, "driver@uca.ac.ma")
-        school_trip = self.client.post("/api/trips/", trip_payload(visibility="school"), format="json")
-        self.assertEqual(school_trip.status_code, 201, school_trip.data)
-        self.assertEqual(school_trip.data["community"]["label"], "ENSA Marrakech")
-        uni_trip = self.client.post("/api/trips/", trip_payload(visibility="university"), format="json").data
-        self.client.post("/api/trips/", trip_payload(), format="json")  # public
+        # Même s'il demande « public », le trajet est réservé à son école
+        trip = self.client.post("/api/trips/", trip_payload(visibility="public"), format="json")
+        self.assertEqual(trip.status_code, 201, trip.data)
+        self.assertEqual(trip.data["community"]["label"], "ENSA Marrakech")
+        self.assertEqual(trip.data["visibility"], "school")
+        # Impossible de publier pour une école dont on n'est pas membre
+        other = self.client.post("/api/trips/", trip_payload(community_id=self.emi.id), format="json")
+        self.assertEqual(other.status_code, 400)
+        self.assertEqual(self.client.get("/api/trips/").data["count"], 1)  # le conducteur voit le sien
 
-        # Visiteur sans compte : ne voit que le trajet public
+        # Visiteur sans compte : rien
         self.client.credentials()
-        self.assertEqual(self.client.get("/api/trips/").data["count"], 1)
-        self.assertEqual(self.client.get(f"/api/trips/{school_trip.data['id']}/").status_code, 404)
+        self.assertEqual(self.client.get("/api/trips/").status_code, 401)
+        self.assertEqual(self.client.get(f"/api/trips/{trip.data['id']}/").status_code, 401)
 
-        # Étudiant de l'ENSA Safi (même université UCA) : public + université, pas l'école
+        # Inscrit mais pas encore vérifié : rien
+        self.login("new@gmail.com")
+        self.assertEqual(self.client.get("/api/trips/").data["count"], 0)
+
+        # ENSA Safi (même université UCA, autre école) : ne voit pas, ne peut pas réserver
         self.login("safi@gmail.com")
         self.verify_by_email(self.ensa_safi, "safi@uca.ac.ma")
-        self.assertEqual(self.client.get("/api/trips/").data["count"], 2)
-        self.assertEqual(self.client.get("/api/trips/", {"my_communities": "true"}).data["count"], 1)
-        res = self.client.post("/api/bookings/", {"trip_id": school_trip.data["id"]}, format="json")
+        self.assertEqual(self.client.get("/api/trips/").data["count"], 0)
+        self.assertEqual(self.client.get(f"/api/trips/{trip.data['id']}/").status_code, 404)
+        res = self.client.post("/api/bookings/", {"trip_id": trip.data["id"]}, format="json")
         self.assertEqual(res.status_code, 400)
-        self.assertEqual(self.client.post("/api/bookings/", {"trip_id": uni_trip["id"]}, format="json").status_code, 201)
 
-        # Camarade de l'ENSA Marrakech : voit les 3
+        # Camarade de l'ENSA Marrakech : voit et réserve
         self.login("mate@gmail.com")
         self.verify_by_email(self.ensa_mkch, "mate@edu.uca.ac.ma")
-        self.assertEqual(self.client.get("/api/trips/").data["count"], 3)
-        self.assertEqual(self.client.get("/api/trips/", {"community": self.ensa_mkch.id}).data["count"], 2)
+        self.assertEqual(self.client.get("/api/trips/").data["count"], 1)
+        self.assertEqual(self.client.post("/api/bookings/", {"trip_id": trip.data["id"]}, format="json").status_code, 201)
 
     def test_leave_community(self):
         self.login("f@gmail.com")

@@ -134,28 +134,15 @@ class _ResultsScreenState extends State<ResultsScreen> {
     );
   }
 
-  bool get _hasCommunity => context.read<AuthProvider>().user?.communities.isNotEmpty ?? false;
-
   Widget _buildBody() {
     if (_loading) return const Loading();
     if (_error != null) return ErrorView(message: _error!, onRetry: _load);
-    if (_trips.isEmpty && _q.myCommunities) {
-      return EmptyState(
-        icon: Icons.school_outlined,
-        title: 'Aucun trajet dans ta communauté',
-        message: 'Personne de ton école ou de ton université ne propose encore ce trajet.',
-        actionLabel: 'Voir tous les trajets',
-        onAction: () {
-          _q.myCommunities = false;
-          _load();
-        },
-      );
-    }
     if (_trips.isEmpty) {
       return EmptyState(
         icon: Icons.search_off,
         title: 'Aucun trajet pour ces critères',
-        message: "Essayez une autre date, retirez des filtres ou augmentez le prix maximum pour trouver plus de trajets.",
+        message: "Personne de ton école ne propose encore ce trajet. Essaie une autre date, retire des filtres "
+            "ou publie-le toi-même.",
         actionLabel: 'Modifier la recherche',
         onAction: () => Navigator.of(context).pop(),
       );
@@ -176,16 +163,6 @@ class _ResultsScreenState extends State<ResultsScreen> {
               selected: _q.ordering == 'price_per_seat',
               onSelected: (_) => _sort('price_per_seat'),
             ),
-            if (_hasCommunity)
-              FilterChip(
-                avatar: const Icon(Icons.school_outlined, size: 18),
-                label: const Text('Ma communauté'),
-                selected: _q.myCommunities,
-                onSelected: (v) {
-                  _q.myCommunities = v;
-                  _load();
-                },
-              ),
           ]),
           const SizedBox(height: 12),
           Text(plural(_count, 'trajet disponible', 'trajets disponibles'),

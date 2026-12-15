@@ -70,6 +70,13 @@ class MoovApi {
   static Future<void> changePassword(String oldPassword, String newPassword) =>
       api.post('/auth/change-password/', {'old_password': oldPassword, 'new_password': newPassword});
 
+  /// Mot de passe oublié : envoie un code à 6 chiffres à l'adresse du compte.
+  static Future<Map<String, dynamic>> requestPasswordReset(String email) async =>
+      await api.post('/auth/password-reset/', {'email': email}) as Map<String, dynamic>;
+
+  static Future<void> confirmPasswordReset(String email, String code, String newPassword) => api.post(
+      '/auth/password-reset/confirm/', {'email': email, 'code': code, 'new_password': newPassword});
+
   static Future<User> me() async => User.fromJson(await api.get('/me/') as Map<String, dynamic>);
 
   static Future<User> updateMe(Map<String, dynamic> data) async =>

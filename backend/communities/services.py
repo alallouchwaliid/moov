@@ -1,4 +1,8 @@
-"""Règles d'accès aux trajets selon les communautés."""
+"""Règles d'accès aux trajets selon les communautés.
+
+MOOV est fermé par école : un étudiant ne voit (et ne publie) que les trajets de
+l'école dont il est membre vérifié. Sans appartenance vérifiée, il ne voit rien.
+"""
 from django.db.models import Q
 from django.utils import timezone
 
@@ -23,28 +27,19 @@ def active_university_ids(user):
 
 
 def trip_visibility_q(user, prefix=""):
-    """Filtre Q : trajets publics + trajets réservés aux communautés de l'utilisateur.
+    """Filtre Q : trajets de l'école (ou des écoles) de l'utilisateur.
 
     Le conducteur voit toujours ses propres trajets.
     """
     p = prefix
-    q = Q(**{f"{p}visibility": "public"})
-    if user and user.is_authenticated:
-        q |= Q(**{f"{p}driver": user})
-        communities = active_community_ids(user)
-        universities = active_university_ids(user)
-        if communities:
-            q |= Q(**{f"{p}visibility": "school", f"{p}community_id__in": communities})
-        if universities:
-            q |= Q(**{f"{p}visibility": "university", f"{p}community__university_id__in": universities})
-    return q
+    if not (user and user.is_authenticated):
+        return Q(**{f"{p}pk__in": []})
+    return Q(**{f"{p}driver": user}) | Q(**{f"{p}community_id__in": active_community_ids(user)})
 
 
 def user_can_see_trip(user, trip):
-    if trip.visibility == "public" or (user and user.is_authenticated and trip.driver_id == user.id):
+    if not (user and user.is_authenticated):
+        return False
+    if trip.driver_id == user.id:
         return True
-    if trip.visibility == "school":
-        return trip.community_id in active_community_ids(user)
-    if trip.visibility == "university":
-        return trip.community is not None and trip.community.university_id in active_university_ids(user)
-    return False
+    return trip.community_id is not None and trip.community_id in active_community_ids(user)

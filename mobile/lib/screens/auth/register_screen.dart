@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/models.dart';
 import '../../state/auth_provider.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../communities/communities_screen.dart';
 
 /// Validation du téléphone marocain : 9 chiffres après +212, commençant par 6 ou 7.
 String? validateMoroccanPhone(String? v, {bool required = false}) {
@@ -33,6 +35,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   String _role = 'student';
+  Community? _school;
+  bool _schoolMissing = false;
   bool _obscure = true;
   bool _loading = false;
   String? _error;
@@ -45,8 +49,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
+  Future<void> _pickSchool() async {
+    final school = await Navigator.of(context)
+        .push<Community>(MaterialPageRoute(builder: (_) => const PickCommunityScreen(selectOnly: true)));
+    if (school != null) {
+      setState(() {
+        _school = school;
+        _schoolMissing = false;
+      });
+    }
+  }
+
   Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
+    final valid = _form.currentState!.validate();
+    setState(() => _schoolMissing = _school == null);
+    if (!valid || _school == null) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -60,7 +77,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'phone': phone.isEmpty ? '' : '+212$phone',
         'role': _role,
         'password': _password.text,
-      });
+      }, school: _school);
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       setState(() => _error = e.toString());
@@ -82,9 +99,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Rejoignez la communauté MOOV de votre campus.',
+                const Text('Rejoins la communauté MOOV de ton école.',
                     style: TextStyle(fontSize: 16, color: MoovColors.muted)),
                 const SizedBox(height: 22),
+                InkWell(
+                  onTap: _pickSchool,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InputDecorator(
+                    decoration: InputDecoration(
+                      labelText: 'Ton école',
+                      prefixIcon: const Icon(Icons.school_outlined),
+                      suffixIcon: const Icon(Icons.chevron_right),
+                      errorText: _schoolMissing ? 'Choisis ton école.' : null,
+                      helperText: 'Tu verras uniquement les trajets des étudiants de ton école.',
+                    ),
+                    child: Text(
+                      _school == null ? 'Choisir dans la liste' : '${_school!.label} · ${_school!.universityShort}',
+                      style: TextStyle(color: _school == null ? MoovColors.muted : null),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
                 Row(children: [
                   Expanded(
                     child: TextFormField(

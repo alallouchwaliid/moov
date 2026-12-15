@@ -1,23 +1,36 @@
 """Tests du parcours complet : inscription → publication/réservation → évaluation."""
 from datetime import timedelta
 
+from django.core import mail
+from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from accounts.models import User
+from accounts.models import PasswordResetCode, User
 from bookings.models import Booking
+from communities.models import Community, Membership
 from trips.models import Trip
 
 PASSWORD = "Moov!2026secure"
 
 
 class BaseAPITest(APITestCase):
-    def register(self, email, first="Amira", last="Test"):
+    def register(self, email, first="Amira", last="Test", school=True):
         res = self.client.post("/api/auth/register/", {
             "email": email, "password": PASSWORD, "first_name": first, "last_name": last, "phone": "+212612345678",
         }, format="json")
         self.assertEqual(res.status_code, 201, res.data)
+        if school:
+            # MOOV est fermé par école : tout le monde est membre vérifié de la même école.
+            membership = Membership(
+                user=User.objects.get(email=email), community=self.school(), method=Membership.Method.EMAIL
+            )
+            membership.mark_verified(Membership.Method.EMAIL)
+            membership.save()
         return res.data
+
+    def school(self):
+        return Community.objects.filter(university__short_name="UM6P").order_by("id").first()
 
     def auth(self, tokens):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
@@ -67,6 +80,68 @@ class AuthTests(BaseAPITest):
         self.assertEqual(self.client.post("/api/auth/refresh/", {"refresh": tokens["refresh"]}, format="json").status_code, 401)
 
 
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", DEBUG=True)
+class PasswordResetTests(BaseAPITest):
+    def ask_code(self, email):
+        res = self.client.post("/api/auth/password-reset/", {"email": email}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        return res.data.get("dev_code")
+
+    def test_reset_flow(self):
+        tokens = self.register("reset@um6p.ma", school=False)
+        code = self.ask_code("Reset@um6p.ma")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn(code, mail.outbox[0].subject)
+        # Le code n'est jamais stocké en clair
+        self.assertNotEqual(PasswordResetCode.objects.get().code_hash, code)
+
+        new = "Nouveau!2026mdp"
+        res = self.client.post("/api/auth/password-reset/confirm/",
+                               {"email": "reset@um6p.ma", "code": code, "new_password": new}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        # Ancien mot de passe refusé, nouveau accepté, anciennes sessions fermées
+        login = lambda pwd: self.client.post("/api/auth/login/", {"email": "reset@um6p.ma", "password": pwd}, format="json")
+        self.assertEqual(login(PASSWORD).status_code, 401)
+        self.assertEqual(login(new).status_code, 200)
+        self.assertEqual(self.client.post("/api/auth/refresh/", {"refresh": tokens["refresh"]}, format="json").status_code, 401)
+        # Le code ne sert qu'une fois
+        again = self.client.post("/api/auth/password-reset/confirm/",
+                                 {"email": "reset@um6p.ma", "code": code, "new_password": "Encore!2026mdp"}, format="json")
+        self.assertEqual(again.status_code, 400)
+
+    def test_unknown_email_reveals_nothing(self):
+        res = self.client.post("/api/auth/password-reset/", {"email": "personne@um6p.ma"}, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertNotIn("dev_code", res.data)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_wrong_code_weak_password_and_limits(self):
+        self.register("limits@um6p.ma", school=False)
+        code = self.ask_code("limits@um6p.ma")
+        weak = self.client.post("/api/auth/password-reset/confirm/",
+                                {"email": "limits@um6p.ma", "code": code, "new_password": "12345678"}, format="json")
+        self.assertEqual(weak.status_code, 400)
+        self.assertIn("new_password", weak.data)
+        for _ in range(PasswordResetCode.MAX_ATTEMPTS - 1):
+            self.client.post("/api/auth/password-reset/confirm/",
+                             {"email": "limits@um6p.ma", "code": "000000", "new_password": "Nouveau!2026mdp"}, format="json")
+        blocked = self.client.post("/api/auth/password-reset/confirm/",
+                                   {"email": "limits@um6p.ma", "code": code, "new_password": "Nouveau!2026mdp"}, format="json")
+        self.assertIn("Trop d", str(blocked.data))
+        # Code expiré
+        PasswordResetCode.objects.all().delete()
+        code = self.ask_code("limits@um6p.ma")
+        PasswordResetCode.objects.update(created_at=timezone.now() - timedelta(minutes=16))
+        expired = self.client.post("/api/auth/password-reset/confirm/",
+                                   {"email": "limits@um6p.ma", "code": code, "new_password": "Nouveau!2026mdp"}, format="json")
+        self.assertEqual(expired.status_code, 400)
+        # Pas plus de 3 codes par quart d'heure (le code expiré ne compte plus)
+        for _ in range(3):
+            self.ask_code("limits@um6p.ma")
+        res =self.client.post("/api/auth/password-reset/", {"email": "limits@um6p.ma"}, format="json")
+        self.assertEqual(res.status_code, 429)
+
+
 class FullJourneyTests(BaseAPITest):
     def setUp(self):
         self.driver_tokens = self.register("youssef@um6p.ma", "Youssef", "Amrani")
@@ -84,8 +159,8 @@ class FullJourneyTests(BaseAPITest):
         trip_id = trip.data["id"]
         self.assertEqual(trip.data["available_seats"], 3)
 
-        # Recherche publique (sans compte)
-        self.client.credentials()
+        # Recherche par un camarade de la même école
+        self.auth(self.passenger_tokens)
         date = trip.data["departure_time"][:10]
         res = self.client.get("/api/trips/", {"departure_city": "rabat", "arrival_city": "benguerir", "date": date})
         self.assertEqual(res.data["count"], 1)
@@ -164,7 +239,7 @@ class FullJourneyTests(BaseAPITest):
         self.assertEqual(self.client.post(f"/api/bookings/{b1}/accept/").status_code, 200)
         self.assertEqual(self.client.post(f"/api/bookings/{b2}/accept/").status_code, 400)
         # Trajet complet : n'apparaît plus si on demande au moins 1 place
-        self.client.credentials()
+        self.auth(self.passenger_tokens)
         self.assertEqual(self.client.get("/api/trips/", {"seats": 1}).data["count"], 0)
 
     def test_driver_cannot_book_own_trip_and_refuse_flow(self):

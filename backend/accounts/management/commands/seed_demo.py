@@ -10,6 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import User, Vehicle
+from communities.models import Community, Membership
 from bookings.models import Booking
 from reviews.models import Review
 from trips.models import SavedRoute, Trip
@@ -41,6 +42,20 @@ class Command(BaseCommand):
                 user.save()
             users[first.lower()] = user
 
+        # MOOV est fermé par école : les comptes de démo sont membres vérifiés de l'UM6P Benguerir.
+        school = Community.objects.filter(university__short_name="UM6P").order_by("id").first()
+        if school:
+            for user in users.values():
+                membership, _ = Membership.objects.get_or_create(
+                    user=user, community=school, defaults={"method": Membership.Method.EMAIL}
+                )
+                if not membership.is_active:
+                    membership.mark_verified(Membership.Method.EMAIL)
+                    membership.save()
+            Trip.objects.filter(driver__in=users.values(), community__isnull=True).update(
+                community=school, visibility=Trip.Visibility.SCHOOL
+            )
+
         if Trip.objects.filter(driver=users["youssef"]).exists():
             self.stdout.write(self.style.WARNING("Données de démo déjà présentes."))
             return
@@ -54,18 +69,18 @@ class Command(BaseCommand):
             departure_city="Rabat", departure_place="Gare Rabat Ville",
             arrival_city="Benguerir", arrival_place="Campus UM6P",
             departure_time=now + timedelta(days=3), arrival_time=now + timedelta(days=3, hours=3, minutes=30),
-            seats_total=3, price_per_seat=150,
+            seats_total=3, price_per_seat=150, community=school, visibility=Trip.Visibility.SCHOOL,
         )
         Trip.objects.create(
             driver=users["amira"], vehicle=clio,
             departure_city="Benguerir", departure_place="Campus UM6P",
             arrival_city="Rabat", arrival_place="Gare Rabat Ville",
-            departure_time=now + timedelta(days=5), seats_total=3, price_per_seat=140,
+            departure_time=now + timedelta(days=5), seats_total=3, price_per_seat=140, community=school, visibility=Trip.Visibility.SCHOOL,
         )
         Trip.objects.create(
             driver=users["omar"], departure_city="Marrakech", departure_place="Gare Guéliz",
             arrival_city="Benguerir", arrival_place="Campus UM6P",
-            departure_time=now + timedelta(days=2), seats_total=2, price_per_seat=60,
+            departure_time=now + timedelta(days=2), seats_total=2, price_per_seat=60, community=school, visibility=Trip.Visibility.SCHOOL,
         )
         Booking.objects.create(trip=upcoming, passenger=users["amira"], seats=1, status=Booking.Status.ACCEPTED)
 
@@ -73,7 +88,7 @@ class Command(BaseCommand):
             driver=users["youssef"], vehicle=corolla,
             departure_city="Casablanca", departure_place="Gare Casa-Voyageurs",
             arrival_city="Benguerir", arrival_place="Campus UM6P",
-            departure_time=now - timedelta(days=10), seats_total=3, price_per_seat=90,
+            departure_time=now - timedelta(days=10), seats_total=3, price_per_seat=90, community=school, visibility=Trip.Visibility.SCHOOL,
             status=Trip.Status.COMPLETED,
         )
         for name, comment in [

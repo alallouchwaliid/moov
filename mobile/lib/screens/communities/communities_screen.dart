@@ -164,7 +164,10 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
 
 /// Liste des écoles, avec recherche.
 class PickCommunityScreen extends StatefulWidget {
-  const PickCommunityScreen({super.key});
+  const PickCommunityScreen({super.key, this.selectOnly = false});
+
+  /// Inscription : on choisit seulement l'école (renvoyée), la vérification vient après.
+  final bool selectOnly;
 
   @override
   State<PickCommunityScreen> createState() => _PickCommunityScreenState();
@@ -248,6 +251,10 @@ class _PickCommunityScreenState extends State<PickCommunityScreen> {
                             subtitle: Text('${c.universityShort} · ${plural(c.membersCount)}'),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () async {
+                              if (widget.selectOnly) {
+                                Navigator.of(context).pop(c);
+                                return;
+                              }
                               final ok = await Navigator.of(context).push<bool>(
                                   MaterialPageRoute(builder: (_) => JoinCommunityScreen(community: c)));
                               if (ok == true && context.mounted) Navigator.of(context).pop(true);

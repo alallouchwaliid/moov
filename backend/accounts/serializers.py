@@ -125,6 +125,16 @@ class ChangePasswordSerializer(serializers.Serializer):
         return value
 
 
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    code = serializers.RegexField(r"^\s*\d{6}\s*$", error_messages={"invalid": "Le code contient 6 chiffres."})
+    new_password = serializers.CharField(write_only=True, min_length=8)
+
+
 class LogoutSerializer(serializers.Serializer):
     refresh = serializers.CharField()
 

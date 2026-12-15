@@ -1,5 +1,4 @@
 from django.db import transaction
-from django.db.models import Q
 from django.http import Http404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -9,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from bookings.models import Booking
-from communities.services import active_community_ids, active_university_ids, trip_visibility_q, user_can_see_trip
+from communities.services import trip_visibility_q, user_can_see_trip
 from bookings.serializers import BookingSerializer
 from notifications.services import notify
 
@@ -23,11 +22,11 @@ class TripViewSet(viewsets.ModelViewSet):
     """
     Trajets.
 
-    - `GET /api/trips/` : recherche des trajets publiés à venir (consultable sans compte).
+    - `GET /api/trips/` : recherche des trajets publiés à venir de mon école.
       Filtres : `departure_city`, `arrival_city`, `date` (AAAA-MM-JJ), `departure_after` (HH:MM),
-      `max_price`, `seats`, `verified_only`, `community`, `university`,
-      `my_communities=true` (seulement mon école et mon université). Tri : `ordering=departure_time|price_per_seat`.
-      Les trajets réservés à une école ou une université ne sont visibles que de ses membres vérifiés.
+      `max_price`, `seats`, `verified_only`, `community`, `university`.
+      Tri : `ordering=departure_time|price_per_seat`.
+      Un trajet n'est visible que des membres vérifiés de l'école du conducteur.
     - `GET /api/trips/mine/` : trajets publiés par le conducteur connecté.
     - `POST /api/trips/{id}/cancel/` et `/complete/` : actions du conducteur.
     """
@@ -40,7 +39,7 @@ class TripViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         if self.action in ("list", "retrieve"):
-            return [permissions.AllowAny()]
+            return [permissions.IsAuthenticated()]
         return [permissions.IsAuthenticated(), IsDriverOrReadOnly()]
 
     def get_queryset(self):
@@ -48,13 +47,7 @@ class TripViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if self.action == "list":
             qs = qs.filter(status=Trip.Status.PUBLISHED, departure_time__gt=timezone.now(), driver__is_active=True)
-            qs = qs.filter(trip_visibility_q(user))
-            if self.request.query_params.get("my_communities") in ("1", "true"):
-                qs = qs.filter(
-                    Q(community_id__in=active_community_ids(user))
-                    | Q(community__university_id__in=active_university_ids(user))
-                )
-            return qs
+            return qs.filter(trip_visibility_q(user))
         if self.action == "mine":
             return qs.filter(driver=self.request.user)
         return qs

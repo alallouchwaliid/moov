@@ -1,7 +1,13 @@
+import hashlib
+import secrets
+from datetime import timedelta
+
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import Avg, Count
+from django.utils import timezone
 
 
 class UserManager(BaseUserManager):
@@ -79,6 +85,46 @@ class User(AbstractUser):
         )
         avg = data["average"]
         return {"average": round(avg, 1) if avg is not None else None, "count": data["count"]}
+
+
+class PasswordResetCode(models.Model):
+    """Code à 6 chiffres envoyé par email pour choisir un nouveau mot de passe.
+
+    Seul le hash est stocké ; valable 15 minutes, 5 essais maximum, utilisable une fois.
+    """
+
+    CODE_TTL = timedelta(minutes=15)
+    MAX_ATTEMPTS = 5
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="password_reset_codes")
+    code_hash = models.CharField(max_length=64)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    used = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "code de réinitialisation"
+        verbose_name_plural = "codes de réinitialisation"
+        ordering = ["-created_at"]
+
+    @staticmethod
+    def hash_code(code):
+        return hashlib.sha256(f"{settings.SECRET_KEY}:reset:{code}".encode()).hexdigest()
+
+    @classmethod
+    def create_for(cls, user):
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        return cls.objects.create(user=user, code_hash=cls.hash_code(code)), code
+
+    @property
+    def is_expired(self):
+        return timezone.now() > self.created_at + self.CODE_TTL
+
+    def check_code(self, code):
+        self.attempts += 1
+        ok = secrets.compare_digest(self.code_hash, self.hash_code(str(code).strip()))
+        self.save(update_fields=["attempts"])
+        return ok
 
 
 class Vehicle(models.Model):

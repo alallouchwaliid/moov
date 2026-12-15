@@ -1,21 +1,35 @@
+import logging
+from datetime import timedelta
+
+from django.conf import settings
+from django.contrib.auth import password_validation
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.mail import send_mail
+from django.utils import timezone
 from rest_framework import generics, permissions, status, viewsets
+from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .models import User, Vehicle
+from .models import PasswordResetCode, User, Vehicle
 from .serializers import (
     ChangePasswordSerializer,
     LogoutSerializer,
     MeSerializer,
     MoovTokenObtainPairSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
     PublicUserSerializer,
     RegisterSerializer,
     VehicleSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class RegisterView(generics.CreateAPIView):
@@ -82,6 +96,97 @@ class ChangePasswordView(APIView):
         request.user.set_password(serializer.validated_data["new_password"])
         request.user.save(update_fields=["password"])
         return Response({"detail": "Mot de passe modifié."})
+
+
+RESET_MAX_CODES = 3
+RESET_WINDOW = timedelta(minutes=15)
+
+
+class PasswordResetRequestView(APIView):
+    """`POST {email}` : envoie un code à 6 chiffres pour choisir un nouveau mot de passe.
+
+    La réponse est la même que le compte existe ou non (on ne révèle pas qui est inscrit).
+    """
+
+    permission_classes = [permissions.AllowAny]
+    serializer_class = PasswordResetRequestSerializer
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"].strip().lower()
+        if not settings.DEBUG and not settings.EMAIL_CONFIGURED:
+            logger.error("Mot de passe oublié demandé mais aucun serveur SMTP n'est configuré.")
+            return Response({"detail": "L'envoi d'emails n'est pas disponible pour le moment."},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+        data = {"detail": f"Si un compte existe pour {email}, un code vient d'y être envoyé. "
+                "Il est valable 15 minutes (regarde aussi dans les spams)."}
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+        if user is None:
+            return Response(data)
+        recent = user.password_reset_codes.filter(created_at__gte=timezone.now() - RESET_WINDOW)
+        if recent.count() >= RESET_MAX_CODES:
+            return Response({"detail": "Trop de codes demandés. Réessaie dans quelques minutes."},
+                            status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+        reset, code = PasswordResetCode.create_for(user)
+        try:
+            send_mail(
+                subject=f"MOOV – code pour changer ton mot de passe : {code}",
+                message=(
+                    f"Bonjour {user.first_name},\n\n"
+                    f"Voici ton code pour choisir un nouveau mot de passe MOOV : {code}\n\n"
+                    "Il est valable 15 minutes. Si tu n'as rien demandé, ignore cet email : "
+                    "ton mot de passe actuel reste valable.\n\n"
+                    "— L'équipe MOOV"
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[user.email],
+            )
+        except Exception:
+            logger.exception("Échec de l'envoi du code de réinitialisation à %s", user.email)
+            reset.delete()
+            return Response({"detail": "L'envoi de l'email a échoué. Réessaie plus tard."},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        if settings.DEBUG:
+            data["dev_code"] = code  # uniquement en développement
+        return Response(data)
+
+
+class PasswordResetConfirmView(APIView):
+    """`POST {email, code, new_password}` : remplace le mot de passe et déconnecte les autres appareils."""
+
+    permission_classes = [permissions.AllowAny]
+    serializer_class = PasswordResetConfirmSerializer
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"].strip().lower()
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+        reset = user.password_reset_codes.filter(used=False).first() if user else None
+        if reset is None or reset.is_expired:
+            raise ValidationError({"code": "Code expiré ou introuvable. Demande un nouveau code."})
+        if reset.attempts >= PasswordResetCode.MAX_ATTEMPTS:
+            raise ValidationError({"code": "Trop d'essais. Demande un nouveau code."})
+        if not reset.check_code(serializer.validated_data["code"]):
+            left = PasswordResetCode.MAX_ATTEMPTS - reset.attempts
+            raise ValidationError({"code": f"Code incorrect. Il te reste {left} essai(s)."})
+
+        new_password = serializer.validated_data["new_password"]
+        try:
+            password_validation.validate_password(new_password, user)
+        except DjangoValidationError as exc:
+            raise ValidationError({"new_password": list(exc.messages)})
+
+        user.set_password(new_password)
+        user.save(update_fields=["password"])
+        user.password_reset_codes.filter(used=False).update(used=True)
+        # Les sessions ouvertes ailleurs (téléphone volé…) sont fermées.
+        for token in OutstandingToken.objects.filter(user=user):
+            BlacklistedToken.objects.get_or_create(token=token)
+        return Response({"detail": "Mot de passe modifié. Tu peux te connecter."})
 
 
 class PublicUserView(generics.RetrieveAPIView):

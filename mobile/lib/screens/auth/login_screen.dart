@@ -7,6 +7,7 @@ import '../../state/auth_provider.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../main_shell.dart';
+import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
 /// Connexion par email + mot de passe.
@@ -124,6 +125,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   validator: (v) => v == null || v.isEmpty ? 'Saisissez votre mot de passe.' : null,
                 ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => ForgotPasswordScreen(initialEmail: _email.text.trim()))),
+                    child: const Text('Mot de passe oublié ?'),
+                  ),
+                ),
                 if (_error != null) ...[
                   const SizedBox(height: 14),
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -132,24 +141,16 @@ class _LoginScreenState extends State<LoginScreen> {
                     Expanded(child: Text(_error!, style: const TextStyle(color: MoovColors.red))),
                   ]),
                 ],
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
                 MoovButton(label: 'Se connecter', icon: Icons.arrow_forward, loading: _loading, onPressed: _submit),
                 const SizedBox(height: 12),
                 MoovButton(label: 'Créer un compte', secondary: true, onPressed: _openRegister),
                 if (!widget.asModal) ...[
                   const SizedBox(height: 28),
                   const InfoCallout(
-                    title: 'À votre rythme',
-                    icon: Icons.explore_outlined,
-                    text: 'Vous pouvez consulter les trajets sans compte. La connexion est nécessaire pour réserver.',
-                  ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: TextButton(
-                      onPressed: () => Navigator.of(context)
-                          .pushReplacement(MaterialPageRoute(builder: (_) => MainShell())),
-                      child: const Text('Explorer sans compte'),
-                    ),
+                    title: 'Entre étudiants de ton école',
+                    icon: Icons.school_outlined,
+                    text: 'Sur MOOV, tu vois et partages uniquement les trajets des étudiants vérifiés de ton école.',
                   ),
                 ],
                 const SizedBox(height: 14),

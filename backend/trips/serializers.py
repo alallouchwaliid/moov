@@ -85,19 +85,19 @@ class TripSerializer(serializers.ModelSerializer):
                 attrs.get("arrival_place", getattr(instance, "arrival_place", "")):
             raise serializers.ValidationError("Le départ et l'arrivée doivent être différents.")
 
-        # Trajet réservé à une école / une université : le conducteur doit en être membre vérifié.
-        visibility = attrs.get("visibility", instance.visibility if instance else Trip.Visibility.PUBLIC)
-        community = attrs.get("community", instance.community if instance else None)
-        if visibility != Trip.Visibility.PUBLIC:
+        # Chaque trajet appartient à l'école du conducteur, et seuls ses membres vérifiés le voient.
+        if instance is None or "community" in attrs:
             mine = active_community_ids(self.context["request"].user)
+            community = attrs.get("community")
             if community is None and mine:
                 community = Community.objects.get(pk=sorted(mine)[0])
-                attrs["community"] = community
             if community is None or community.id not in mine:
                 raise serializers.ValidationError({
-                    "visibility": "Pour réserver ce trajet à ton école ou ton université, "
-                    "vérifie d'abord ton appartenance à une communauté (Profil → Mes communautés)."
+                    "community_id": "Pour publier un trajet, vérifie d'abord ton appartenance à ton école "
+                    "(Profil → Mes communautés)."
                 })
+            attrs["community"] = community
+        attrs["visibility"] = Trip.Visibility.SCHOOL
 
         if instance and "seats_total" in attrs:
             booked = instance.seats_total - instance.compute_available_seats()

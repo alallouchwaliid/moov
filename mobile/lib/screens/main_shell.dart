@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../state/auth_provider.dart';
 import '../widgets/common.dart';
 import 'auth/login_screen.dart';
+import 'communities/school_gate_screen.dart';
 import 'home/home_screen.dart';
 import 'profile/profile_screen.dart';
 import 'publish/publish_screen.dart';
@@ -36,7 +37,11 @@ class MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final loggedIn = context.watch<AuthProvider>().isLoggedIn;
+    final auth = context.watch<AuthProvider>();
+    final loggedIn = auth.isLoggedIn;
+    // MOOV est réservé aux étudiants vérifiés : sans compte, connexion ; sans école, on la rejoint d'abord.
+    if (!loggedIn) return const LoginScreen();
+    if (!auth.hasSchool) return const SchoolGateScreen();
     final pages = <Widget>[
       const HomeScreen(),
       loggedIn
