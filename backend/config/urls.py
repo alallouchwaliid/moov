@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.urls import include, path, re_path
 from django.views.static import serve
 from django.views.generic import RedirectView
@@ -27,7 +27,13 @@ def webapp(request, path=""):
     return response
 
 
+def healthz(request):
+    """Vérification de santé pour Render (sans base ni authentification)."""
+    return HttpResponse("ok", content_type="text/plain")
+
+
 urlpatterns = [
+    path("healthz/", healthz),
     # Ouvrir l'adresse du serveur dans un navigateur mène à l'app web.
     path("", RedirectView.as_view(url="/app/", permanent=False)),
     path("app/", webapp, name="webapp"),

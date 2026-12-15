@@ -331,3 +331,36 @@ class FullJourneyTests(BaseAPITest):
         res = self.client.post("/api/saved-routes/", {"departure_city": "Marrakech", "arrival_city": "Benguerir"}, format="json")
         self.assertEqual(res.status_code, 201)
         self.assertEqual(self.client.get("/api/saved-routes/").data["count"], 1)
+
+
+class BrevoBackendTests(BaseAPITest):
+    """Render (gratuit) bloque le SMTP : les emails partent par l'API HTTPS de Brevo."""
+
+    @override_settings(EMAIL_BACKEND="accounts.email_backends.BrevoEmailBackend", BREVO_API_KEY="test-key",
+                       DEFAULT_FROM_EMAIL="MOOV <moov@example.com>", EMAIL_LOGO_URL="https://exemple.ma/logo.jpeg")
+    def test_code_email_goes_through_brevo_api(self):
+        import json
+        from unittest import mock
+
+        from accounts.emails import send_code_email
+
+        class FakeResponse:
+            status = 201
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        with mock.patch("urllib.request.urlopen", return_value=FakeResponse()) as urlopen:
+            send_code_email(to="sara@um6p.ma", subject="123456 est ton code", first_name="Sara",
+                            title="Titre", intro="Intro", code="123456")
+        request = urlopen.call_args[0][0]
+        payload = json.loads(request.data)
+        self.assertEqual(request.full_url, "https://api.brevo.com/v3/smtp/email")
+        self.assertEqual(request.get_header("Api-key"), "test-key")
+        self.assertEqual(payload["to"], [{"email": "sara@um6p.ma"}])
+        self.assertEqual(payload["sender"], {"name": "MOOV", "email": "moov@example.com"})
+        self.assertIn("123456", payload["htmlContent"])
+        self.assertIn("https://exemple.ma/logo.jpeg", payload["htmlContent"])

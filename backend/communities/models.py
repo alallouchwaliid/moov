@@ -10,12 +10,13 @@ import secrets
 from datetime import datetime, timedelta
 
 from django.conf import settings
-from django.core.files.storage import FileSystemStorage
+from django.core.files.storage import storages
 from django.db import models
 from django.utils import timezone
 
-# Les photos de cartes ne sont JAMAIS servies publiquement (hors de MEDIA_ROOT).
-private_storage = FileSystemStorage(location=str(settings.PRIVATE_MEDIA_ROOT))
+def private_storage():
+    """Stockage des photos de cartes : JAMAIS servi publiquement (dossier privé ou bucket Supabase privé)."""
+    return storages["private"]
 
 
 def normalize_domain(value):

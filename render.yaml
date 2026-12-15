@@ -1,14 +1,16 @@
-# Blueprint Render : crée l'API Django + une base PostgreSQL en un clic.
-# Render → New → Blueprint → choisir ce dépôt GitHub.
+# Blueprint Render : l'API Django (offre gratuite) + base de données et fichiers sur Supabase.
+# Render → New → Blueprint → choisir ce dépôt GitHub. Les valeurs « sync: false » se saisissent
+# dans le tableau de bord Render (jamais dans le dépôt).
 services:
   - type: web
     name: moov-api
     runtime: python
     plan: free
+    region: frankfurt
     rootDir: backend
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
     startCommand: bash start.sh
-    healthCheckPath: /api/trips/
+    healthCheckPath: /healthz/
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.7
@@ -16,21 +18,30 @@ services:
         value: "false"
       - key: DJANGO_SECRET_KEY
         generateValue: true
+      # Supabase → Connect → « Session pooler » (URI avec le mot de passe de la base)
       - key: DATABASE_URL
-        fromDatabase:
-          name: moov-db
-          property: connectionString
-      # Données de démo (amira@moov.ma…) au démarrage : mettre "false" pour une vraie mise en service
+        sync: false
+      # Supabase → Project Settings → Storage → S3 (adresse du projet, région et clés d'accès)
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_S3_REGION
+        sync: false
+      - key: SUPABASE_S3_ACCESS_KEY_ID
+        sync: false
+      - key: SUPABASE_S3_SECRET_ACCESS_KEY
+        sync: false
+      # Emails : Render gratuit bloque le SMTP → API Brevo (clé API + adresse d'expéditeur validée)
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_SENDER
+        value: moov.app.maroc@gmail.com
+      - key: EMAIL_LOGO_URL
+        value: https://moov-api.onrender.com/app/assets/assets/logo.jpeg
+      # Les données viennent de PythonAnywhere : pas de données de démo
       - key: SEED_DEMO
-        value: "true"
+        value: "false"
       # Compte du back-office /admin/ : à renseigner dans le tableau de bord Render
       - key: DJANGO_SUPERUSER_EMAIL
         sync: false
       - key: DJANGO_SUPERUSER_PASSWORD
         sync: false
-
-databases:
-  - name: moov-db
-    plan: free
-    databaseName: moov
-    user: moov

@@ -114,7 +114,12 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 if os.environ.get("DATABASE_URL"):
-    DATABASES = {"default": dj_database_url.parse(os.environ["DATABASE_URL"], conn_max_age=600)}
+    # Supabase / hébergeur : connexion chiffrée obligatoire hors de la machine locale.
+    _db_url = os.environ["DATABASE_URL"]
+    DATABASES = {"default": dj_database_url.parse(
+        _db_url, conn_max_age=60, conn_health_checks=True,
+        ssl_require="localhost" not in _db_url and "127.0.0.1" not in _db_url,
+    )}
 elif os.environ.get("POSTGRES_DB"):
     DATABASES = {
         "default": {
@@ -158,10 +163,46 @@ PRIVATE_MEDIA_ROOT = Path(os.environ.get("PRIVATE_MEDIA_ROOT", BASE_DIR / "priva
 WEBAPP_DIR = Path(os.environ.get("WEBAPP_DIR", BASE_DIR.parent / "webapp"))
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "private": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "OPTIONS": {"location": str(PRIVATE_MEDIA_ROOT)},
+    },
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
 }
 # Sert les photos de profil via Django, y compris en production (suffisant pour la V1).
 SERVE_MEDIA = env_bool("SERVE_MEDIA", True)
+
+# --- Supabase Storage (API compatible S3) : indispensable sur Render, dont le disque est effacé
+# à chaque redémarrage. Bucket public « media » (photos de profil) et bucket privé « cards »
+# (cartes étudiant, jamais accessibles par lien).
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
+SUPABASE_S3_ACCESS_KEY_ID = os.environ.get("SUPABASE_S3_ACCESS_KEY_ID", "")
+if SUPABASE_URL and SUPABASE_S3_ACCESS_KEY_ID:
+    _s3 = {
+        "endpoint_url": f"{SUPABASE_URL}/storage/v1/s3",
+        "region_name": os.environ.get("SUPABASE_S3_REGION", "eu-central-1"),
+        "access_key": SUPABASE_S3_ACCESS_KEY_ID,
+        "secret_key": os.environ.get("SUPABASE_S3_SECRET_ACCESS_KEY", ""),
+        "addressing_style": "path",
+        "signature_version": "s3v4",
+        "file_overwrite": False,
+    }
+    _public_bucket = os.environ.get("SUPABASE_MEDIA_BUCKET", "media")
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            **_s3,
+            "bucket_name": _public_bucket,
+            "querystring_auth": False,
+            # Adresse publique des fichiers : https://<projet>.supabase.co/storage/v1/object/public/media/...
+            "custom_domain": f"{SUPABASE_URL.split('://', 1)[1]}/storage/v1/object/public/{_public_bucket}",
+        },
+    }
+    STORAGES["private"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {**_s3, "bucket_name": os.environ.get("SUPABASE_PRIVATE_BUCKET", "cards"), "querystring_auth": True},
+    }
+    SERVE_MEDIA = False
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -208,7 +249,12 @@ SPECTACULAR_SETTINGS = {
 # Sans EMAIL_HOST : en développement les emails s'affichent dans la console.
 # Sur PythonAnywhere (compte gratuit) : utiliser le SMTP de Gmail avec un « mot de passe d'application ».
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
-if EMAIL_HOST:
+# Render (offre gratuite) bloque le SMTP : on envoie alors par l'API HTTPS de Brevo.
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+if BREVO_API_KEY:
+    EMAIL_BACKEND = "accounts.email_backends.BrevoEmailBackend"
+    EMAIL_HOST_USER = os.environ.get("EMAIL_SENDER", "")
+elif EMAIL_HOST:
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
     EMAIL_PORT = int(os.environ.get("EMAIL_PORT", 587))
     EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
@@ -220,8 +266,10 @@ else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
     EMAIL_HOST_USER = ""
 # Vrai seulement si un serveur SMTP réel est configuré (sinon les emails restent dans la console).
-EMAIL_CONFIGURED = bool(EMAIL_HOST and EMAIL_HOST_USER)
+EMAIL_CONFIGURED = bool((EMAIL_HOST or BREVO_API_KEY) and EMAIL_HOST_USER)
 # Gmail refuse / remplace un expéditeur différent du compte : on utilise le compte par défaut.
 DEFAULT_FROM_EMAIL = os.environ.get(
     "DEFAULT_FROM_EMAIL", f"MOOV <{EMAIL_HOST_USER}>" if EMAIL_HOST_USER else "MOOV <no-reply@moov.ma>"
 )
+# Logo des emails : par lien public si défini (Brevo n'accepte pas les images intégrées), sinon intégré.
+EMAIL_LOGO_URL = os.environ.get("EMAIL_LOGO_URL", "")

@@ -12,7 +12,8 @@ LOGO_CID = "moov-logo"
 
 def send_code_email(*, to, subject, first_name, title, intro, code, badge="", tip="", safe_note=""):
     """Envoie un email contenant un code à 6 chiffres (vérification d'école, mot de passe oublié…)."""
-    has_logo = LOGO_PATH.exists()
+    logo_url = settings.EMAIL_LOGO_URL
+    has_logo = not logo_url and LOGO_PATH.exists()  # logo intégré seulement sans lien public
     context = {
         "subject": subject,
         "preheader": f"Ton code MOOV : {code} (valable 15 minutes)",
@@ -24,7 +25,7 @@ def send_code_email(*, to, subject, first_name, title, intro, code, badge="", ti
         "tip": tip,
         "safe_note": safe_note,
         "to": to,
-        "logo_cid": LOGO_CID if has_logo else "",
+        "logo_src": logo_url or (f"cid:{LOGO_CID}" if has_logo else ""),
     }
     text = (
         f"Ton code de vérification MOOV : {code}\n\nBonjour {first_name},\n\n{intro}\n\n"
