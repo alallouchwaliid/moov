@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -84,6 +85,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(width: 12),
                   const Text('MOOV', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: MoovColors.blue)),
                   const Spacer(),
+                  // Réglage pour les tests sur PC uniquement : caché dans l'app installée.
+                  if (!kReleaseMode)
                   IconButton(
                     tooltip: 'Adresse du serveur',
                     icon: const Icon(Icons.dns_outlined, color: MoovColors.muted),

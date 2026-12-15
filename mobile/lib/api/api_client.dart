@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -53,7 +54,16 @@ class ApiClient {
   }
 
   Future<void> loadTokens() async {
-    _baseUrl = await _storage.read(key: 'api_url') ?? _baseUrl;
+    final saved = await _storage.read(key: 'api_url');
+    if (saved != null && saved != defaultBaseUrl && kReleaseMode) {
+      // Adresse de test (PC sur le Wi-Fi…) restée d'une ancienne version :
+      // la version installée parle toujours au serveur en ligne. Les jetons
+      // venaient de l'autre serveur, on les oublie (reconnexion demandée).
+      await _storage.delete(key: 'api_url');
+      await clearTokens();
+      return;
+    }
+    _baseUrl = saved ?? _baseUrl;
     _access = await _storage.read(key: 'access');
     _refresh = await _storage.read(key: 'refresh');
   }
