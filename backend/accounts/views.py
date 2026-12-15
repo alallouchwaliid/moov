@@ -139,7 +139,7 @@ class PasswordResetRequestView(APIView):
         try:
             send_code_email(
                 to=user.email,
-                subject=f"MOOV – code pour changer ton mot de passe : {code}",
+                subject=f"{code} est ton code pour changer ton mot de passe MOOV",
                 first_name=user.first_name,
                 badge="🔒 Mot de passe oublié",
                 title="Choisis un nouveau mot de passe",

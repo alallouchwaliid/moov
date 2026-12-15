@@ -35,7 +35,7 @@ def send_school_code(user, community, email):
     try:
         send_code_email(
             to=email,
-            subject=f"MOOV – ton code de vérification : {code}",
+            subject=f"{code} est ton code de vérification MOOV",
             first_name=user.first_name,
             badge=f"🎓 {community}",
             title="Confirme ton email étudiant",

@@ -109,6 +109,17 @@ class _JoinCommunityScreenState extends State<JoinCommunityScreen> {
         Navigator.of(context).pop(true);
       });
 
+  /// Colle le code copié depuis l'email (on garde seulement les 6 chiffres).
+  Future<void> _pasteCode() async {
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+    final match = RegExp(r'\d{6}').firstMatch(text.replaceAll(' ', ''));
+    if (match == null) {
+      if (mounted) showSnack(context, 'Aucun code à 6 chiffres copié.', error: true);
+      return;
+    }
+    setState(() => _code.text = match.group(0)!);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -188,10 +199,20 @@ class _JoinCommunityScreenState extends State<JoinCommunityScreen> {
             controller: _code,
             keyboardType: TextInputType.number,
             maxLength: 6,
+            // iPhone / Android proposent au clavier le code reçu par email ou SMS.
+            autofillHints: const [AutofillHints.oneTimeCode],
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 26, letterSpacing: 10, fontWeight: FontWeight.w700),
-            decoration: const InputDecoration(labelText: 'Code à 6 chiffres', counterText: ''),
+            decoration: InputDecoration(
+              labelText: 'Code à 6 chiffres',
+              counterText: '',
+              suffixIcon: IconButton(
+                tooltip: 'Coller le code',
+                icon: const Icon(Icons.content_paste),
+                onPressed: _pasteCode,
+              ),
+            ),
           ),
           const SizedBox(height: 14),
           MoovButton(label: 'Valider', icon: Icons.check, loading: _loading, onPressed: _confirm),

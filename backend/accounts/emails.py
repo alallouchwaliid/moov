@@ -25,11 +25,9 @@ def send_code_email(*, to, subject, first_name, title, intro, code, badge="", ti
         "safe_note": safe_note,
         "to": to,
         "logo_cid": LOGO_CID if has_logo else "",
-        # Le code est après le # : il reste dans le navigateur, jamais transmis au serveur.
-        "copy_url": f"{settings.SITE_URL}/copier/#{code}",
     }
     text = (
-        f"Bonjour {first_name},\n\n{intro}\n\nTon code : {code}\n\n"
+        f"Ton code de vérification MOOV : {code}\n\nBonjour {first_name},\n\n{intro}\n\n"
         "Il est valable 15 minutes. Saisis-le dans l'application MOOV.\n"
         f"Si tu n'es pas à l'origine de cette demande, ignore cet email{' : ' + safe_note if safe_note else ''}.\n\n"
         "— L'équipe MOOV"
