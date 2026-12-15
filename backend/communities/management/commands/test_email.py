@@ -1,7 +1,8 @@
 """Vérifie la configuration email : python manage.py test_email adresse@exemple.ma"""
 from django.conf import settings
-from django.core.mail import send_mail
 from django.core.management.base import BaseCommand, CommandError
+
+from accounts.emails import send_code_email
 
 
 class Command(BaseCommand):
@@ -19,8 +20,15 @@ class Command(BaseCommand):
         self.stdout.write(f"Serveur : {settings.EMAIL_HOST}:{settings.EMAIL_PORT} — compte : {settings.EMAIL_HOST_USER}")
         self.stdout.write(f"Expéditeur : {settings.DEFAULT_FROM_EMAIL}")
         try:
-            send_mail("MOOV – email de test", "Si tu lis ceci, l'envoi d'emails de MOOV fonctionne.",
-                      settings.DEFAULT_FROM_EMAIL, [to])
+            send_code_email(
+                to=to,
+                subject="MOOV – email de test",
+                first_name="",
+                badge="✅ Test",
+                title="L'envoi d'emails fonctionne",
+                intro="Si tu lis ceci, MOOV peut envoyer ses emails. Voici à quoi ressemble un code de vérification.",
+                code="123456",
+            )
         except Exception as exc:
             raise CommandError(f"Échec de l'envoi : {exc.__class__.__name__}: {exc}") from exc
         self.stdout.write(self.style.SUCCESS(f"Email envoyé à {to}. Pense à regarder dans les spams."))

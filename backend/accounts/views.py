@@ -4,7 +4,6 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.mail import send_mail
 from django.utils import timezone
 from rest_framework import generics, permissions, status, viewsets
 from rest_framework.exceptions import ValidationError
@@ -16,6 +15,7 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from .emails import send_code_email
 from .models import PasswordResetCode, User, Vehicle
 from .serializers import (
     ChangePasswordSerializer,
@@ -137,17 +137,17 @@ class PasswordResetRequestView(APIView):
 
         reset, code = PasswordResetCode.create_for(user)
         try:
-            send_mail(
+            send_code_email(
+                to=user.email,
                 subject=f"MOOV – code pour changer ton mot de passe : {code}",
-                message=(
-                    f"Bonjour {user.first_name},\n\n"
-                    f"Voici ton code pour choisir un nouveau mot de passe MOOV : {code}\n\n"
-                    "Il est valable 15 minutes. Si tu n'as rien demandé, ignore cet email : "
-                    "ton mot de passe actuel reste valable.\n\n"
-                    "— L'équipe MOOV"
-                ),
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[user.email],
+                first_name=user.first_name,
+                badge="🔒 Mot de passe oublié",
+                title="Choisis un nouveau mot de passe",
+                intro="Tu as demandé à changer ton mot de passe MOOV. Entre ce code dans l'application, "
+                      "puis choisis ton nouveau mot de passe.",
+                code=code,
+                tip="Une fois le mot de passe changé, tes autres appareils seront déconnectés.",
+                safe_note="ton mot de passe actuel reste valable",
             )
         except Exception:
             logger.exception("Échec de l'envoi du code de réinitialisation à %s", user.email)

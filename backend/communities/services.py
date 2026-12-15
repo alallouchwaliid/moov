@@ -7,9 +7,10 @@ import logging
 from datetime import timedelta
 
 from django.conf import settings
-from django.core.mail import send_mail
 from django.db.models import Q
 from django.utils import timezone
+
+from accounts.emails import send_code_email
 
 from .models import EmailVerification, Membership
 
@@ -32,16 +33,15 @@ def send_school_code(user, community, email):
 
     verification, code = EmailVerification.create_for(user, community, email)
     try:
-        send_mail(
+        send_code_email(
+            to=email,
             subject=f"MOOV – ton code de vérification : {code}",
-            message=(
-                f"Bonjour {user.first_name},\n\n"
-                f"Ton code pour rejoindre la communauté {community} sur MOOV est : {code}\n\n"
-                "Il est valable 15 minutes. Si tu n'as rien demandé, ignore cet email.\n\n"
-                "— L'équipe MOOV"
-            ),
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[email],
+            first_name=user.first_name,
+            badge=f"🎓 {community}",
+            title="Confirme ton email étudiant",
+            intro=f"Entre ce code dans MOOV pour rejoindre la communauté {community}. "
+                  "Tu pourras ensuite voir et publier les trajets des étudiants de ton école.",
+            code=code,
         )
     except Exception:  # serveur d'envoi indisponible ou mal configuré
         logger.exception("Échec de l'envoi du code de vérification à %s", email)

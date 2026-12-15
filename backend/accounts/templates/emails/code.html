@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>{{ subject }}</title>
+</head>
+<body style="margin:0;padding:0;background:#F7F8FD;-webkit-text-size-adjust:100%;">
+<!-- Aperçu affiché dans la boîte de réception -->
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F7F8FD;">{{ preheader }}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F7F8FD;">
+<tr><td align="center" style="padding:32px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+
+    <!-- En-tête -->
+    <tr><td style="background:#1E4598;border-radius:20px 20px 0 0;padding:28px 32px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td style="vertical-align:middle;">
+          {% if logo_cid %}<img src="cid:{{ logo_cid }}" width="48" height="48" alt="MOOV" style="display:block;border:0;border-radius:12px;background:#ffffff;">{% endif %}
+        </td>
+        <td style="vertical-align:middle;padding-left:14px;">
+          <div style="font-size:26px;line-height:28px;font-weight:800;letter-spacing:2px;color:#ffffff;">MOOV</div>
+          <div style="font-size:13px;line-height:18px;color:#C9D6F5;">Partagez le trajet, partagez le coût.</div>
+        </td>
+      </tr></table>
+    </td></tr>
+
+    <!-- Contenu -->
+    <tr><td style="background:#ffffff;padding:32px;border-left:1px solid #E0E8FA;border-right:1px solid #E0E8FA;">
+      {% if badge %}
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:18px;"><tr>
+        <td style="background:#E9EFFF;color:#1E4598;font-size:13px;font-weight:700;border-radius:999px;padding:6px 14px;">{{ badge }}</td>
+      </tr></table>
+      {% endif %}
+      <h1 style="margin:0 0 12px;font-size:24px;line-height:30px;font-weight:800;color:#17263E;">{{ title }}</h1>
+      <p style="margin:0 0 8px;font-size:16px;line-height:24px;color:#17263E;">Bonjour {{ first_name|default:"" }},</p>
+      <p style="margin:0 0 24px;font-size:16px;line-height:24px;color:#5A667C;">{{ intro }}</p>
+
+      <!-- Code -->
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr><td align="center" style="background:#E9EFFF;border:1px solid #E0E8FA;border-radius:16px;padding:22px 12px;">
+          <div style="font-size:13px;line-height:18px;font-weight:700;color:#5A667C;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Ton code</div>
+          <div style="font-family:'Courier New',Courier,monospace;font-size:38px;line-height:44px;font-weight:800;letter-spacing:12px;color:#1E4598;padding-left:12px;">{{ code }}</div>
+        </td></tr>
+      </table>
+
+      <!-- Validité -->
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:18px;">
+        <tr><td style="background:#FFF1DB;border-radius:12px;padding:12px 16px;font-size:14px;line-height:20px;color:#9A5B00;">
+          ⏱&nbsp; Valable <strong>15 minutes</strong>. Saisis-le dans l'application MOOV.
+        </td></tr>
+      </table>
+
+      {% if tip %}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;">
+        <tr><td style="background:#E2F3E9;border-radius:12px;padding:12px 16px;font-size:14px;line-height:20px;color:#147A50;">
+          🛡&nbsp; {{ tip }}
+        </td></tr>
+      </table>
+      {% endif %}
+
+      <p style="margin:24px 0 0;font-size:14px;line-height:20px;color:#5A667C;">
+        Tu n'es pas à l'origine de cette demande ? Ignore simplement cet email{% if safe_note %} : {{ safe_note }}{% endif %}. Ne partage jamais ce code, l'équipe MOOV ne te le demandera pas.
+      </p>
+    </td></tr>
+
+    <!-- Pied -->
+    <tr><td style="background:#ffffff;border:1px solid #E0E8FA;border-top:0;border-radius:0 0 20px 20px;padding:0 32px 28px;">
+      <div style="border-top:1px solid #E0E8FA;padding-top:18px;font-size:13px;line-height:20px;color:#5A667C;">
+        À très vite sur la route,<br><strong style="color:#17263E;">L'équipe MOOV</strong>
+      </div>
+    </td></tr>
+    <tr><td align="center" style="padding:20px 16px 0;font-size:12px;line-height:18px;color:#8A94A8;">
+      MOOV · Le covoiturage universitaire au Maroc<br>
+      Cet email automatique a été envoyé à {{ to }}.
+    </td></tr>
+
+  </table>
+</td></tr>
+</table>
+</body>
+</html>
