@@ -18,14 +18,18 @@ services:
         value: "false"
       - key: DJANGO_SECRET_KEY
         generateValue: true
-      # Supabase → Connect → « Session pooler » (URI avec le mot de passe de la base)
+      # Supabase → Connect → « Session pooler » (sans le mot de passe, donné à part)
       - key: DATABASE_URL
+        value: postgresql://postgres.pkdoupjdncgeeunckatn@aws-0-eu-west-1.pooler.supabase.com:5432/postgres
+      - key: DATABASE_PASSWORD
         sync: false
-      # Supabase → Project Settings → Storage → S3 (adresse du projet, région et clés d'accès)
+      # Supabase → Storage → S3 : adresse, région et clés d'accès
       - key: SUPABASE_URL
-        sync: false
+        value: https://pkdoupjdncgeeunckatn.supabase.co
+      - key: SUPABASE_S3_ENDPOINT
+        value: https://pkdoupjdncgeeunckatn.storage.supabase.co/storage/v1/s3
       - key: SUPABASE_S3_REGION
-        sync: false
+        value: eu-west-1
       - key: SUPABASE_S3_ACCESS_KEY_ID
         sync: false
       - key: SUPABASE_S3_SECRET_ACCESS_KEY

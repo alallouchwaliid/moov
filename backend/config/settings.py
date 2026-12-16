@@ -120,6 +120,9 @@ if os.environ.get("DATABASE_URL"):
         _db_url, conn_max_age=60, conn_health_checks=True,
         ssl_require="localhost" not in _db_url and "127.0.0.1" not in _db_url,
     )}
+    # Mot de passe à part (DATABASE_PASSWORD) : évite d'avoir à encoder les caractères spéciaux dans l'URL.
+    if os.environ.get("DATABASE_PASSWORD"):
+        DATABASES["default"]["PASSWORD"] = os.environ["DATABASE_PASSWORD"]
 elif os.environ.get("POSTGRES_DB"):
     DATABASES = {
         "default": {
@@ -179,8 +182,8 @@ SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
 SUPABASE_S3_ACCESS_KEY_ID = os.environ.get("SUPABASE_S3_ACCESS_KEY_ID", "")
 if SUPABASE_URL and SUPABASE_S3_ACCESS_KEY_ID:
     _s3 = {
-        "endpoint_url": f"{SUPABASE_URL}/storage/v1/s3",
-        "region_name": os.environ.get("SUPABASE_S3_REGION", "eu-central-1"),
+        "endpoint_url": os.environ.get("SUPABASE_S3_ENDPOINT", f"{SUPABASE_URL}/storage/v1/s3"),
+        "region_name": os.environ.get("SUPABASE_S3_REGION", "eu-west-1"),
         "access_key": SUPABASE_S3_ACCESS_KEY_ID,
         "secret_key": os.environ.get("SUPABASE_S3_SECRET_ACCESS_KEY", ""),
         "addressing_style": "path",
