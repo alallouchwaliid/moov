@@ -123,8 +123,8 @@ class ApiClient {
   Future<dynamic> _send(Future<http.Response> Function() request, {bool retried = false}) async {
     http.Response response;
     try {
-      // 60 s : le serveur gratuit Render met ~50 s à se réveiller après une période d'inactivité.
-      response = await request().timeout(const Duration(seconds: 60));
+      // 90 s : le serveur gratuit Render met ~50 s à se réveiller après une période d'inactivité.
+      response = await request().timeout(const Duration(seconds: 90));
     } on SocketException {
       throw ApiException("Impossible de joindre le serveur. Vérifiez votre connexion et l'adresse de l'API.");
     } on TimeoutException {

@@ -2,14 +2,14 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// Adresse de l'API Django.
 ///
-/// - Serveur en ligne (PythonAnywhere) : valeur par défaut
+/// - Serveur en ligne (Render) : valeur par défaut
 /// - Émulateur Android + serveur local : http://10.0.2.2:8000/api
 /// - Simulateur iOS / Web / Windows : http://127.0.0.1:8000/api
 /// - Téléphone réel : http://<IP du PC sur le Wi-Fi>:8000/api
 ///
 /// Modifiable sans toucher au code :
 ///   flutter run --dart-define=API_URL=http://192.168.1.20:8000/api
-const _onlineApi = 'https://waliiiiiid.pythonanywhere.com/api';
+const _onlineApi = 'https://moov-api-tkni.onrender.com/api';
 
 /// Version web (PWA iPhone) : sans API_URL explicite, on appelle l'API du serveur
 /// qui héberge la page (même origine → pas de blocage CORS, marche aussi en local).
