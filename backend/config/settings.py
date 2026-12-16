@@ -276,3 +276,6 @@ DEFAULT_FROM_EMAIL = os.environ.get(
 )
 # Logo des emails : par lien public si défini (Brevo n'accepte pas les images intégrées), sinon intégré.
 EMAIL_LOGO_URL = os.environ.get("EMAIL_LOGO_URL", "")
+if RENDER_HOST and (not EMAIL_LOGO_URL or ".onrender.com/" in EMAIL_LOGO_URL):
+    # Sur Render, le logo est servi par l'app web du service lui-même (adresse réelle, ex. moov-api-xxxx).
+    EMAIL_LOGO_URL = f"https://{RENDER_HOST}/app/assets/assets/logo.jpeg"
