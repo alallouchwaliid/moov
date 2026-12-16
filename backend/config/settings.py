@@ -192,7 +192,7 @@ if SUPABASE_URL and SUPABASE_S3_ACCESS_KEY_ID:
     }
     _public_bucket = os.environ.get("SUPABASE_MEDIA_BUCKET", "media")
     STORAGES["default"] = {
-        "BACKEND": "storages.backends.s3.S3Storage",
+        "BACKEND": "config.storage.SupabaseStorage",
         "OPTIONS": {
             **_s3,
             "bucket_name": _public_bucket,
@@ -202,7 +202,7 @@ if SUPABASE_URL and SUPABASE_S3_ACCESS_KEY_ID:
         },
     }
     STORAGES["private"] = {
-        "BACKEND": "storages.backends.s3.S3Storage",
+        "BACKEND": "config.storage.SupabaseStorage",
         "OPTIONS": {**_s3, "bucket_name": os.environ.get("SUPABASE_PRIVATE_BUCKET", "cards"), "querystring_auth": True},
     }
     SERVE_MEDIA = False

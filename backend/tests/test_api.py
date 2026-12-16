@@ -364,3 +364,13 @@ class BrevoBackendTests(BaseAPITest):
         self.assertEqual(payload["sender"], {"name": "MOOV", "email": "moov@example.com"})
         self.assertIn("123456", payload["htmlContent"])
         self.assertIn("https://exemple.ma/logo.jpeg", payload["htmlContent"])
+
+
+class SupabaseStorageNameTests(BaseAPITest):
+    """Supabase refuse les clés avec accents : les noms de fichiers sont ramenés en ASCII."""
+
+    def test_accents_and_spaces_are_removed(self):
+        from config.storage import ascii_name
+
+        self.assertEqual(ascii_name("avatars/Capture d’écran 2026.png"), "avatars/Capture_decran_2026.png")
+        self.assertEqual(ascii_name("avatars/photo.jpg"), "avatars/photo.jpg")
