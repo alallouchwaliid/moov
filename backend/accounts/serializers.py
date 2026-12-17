@@ -156,9 +156,9 @@ class MeSerializer(serializers.ModelSerializer):
         fields = [
             "id", "email", "first_name", "last_name", "full_name", "phone", "avatar",
             "bio", "city", "university", "role", "is_verified", "date_joined",
-            "rating", "stats", "vehicles", "communities",
+            "rating", "stats", "vehicles", "communities", "is_staff",
         ]
-        read_only_fields = ["id", "email", "is_verified", "date_joined"]
+        read_only_fields = ["id", "email", "is_verified", "date_joined", "is_staff"]
 
     def get_rating(self, obj) -> RatingSerializer:
         return obj.rating_summary()

@@ -10,6 +10,7 @@ from accounts.models import PasswordResetCode, User
 from bookings.models import Booking
 from communities.models import Community, Membership
 from trips.models import Trip
+from notifications.models import Notification
 
 PASSWORD = "Moov!2026secure"
 
@@ -665,3 +666,155 @@ class SupabaseStorageNameTests(BaseAPITest):
 
         self.assertEqual(ascii_name("avatars/Capture d’écran 2026.png"), "avatars/Capture_decran_2026.png")
         self.assertEqual(ascii_name("avatars/photo.jpg"), "avatars/photo.jpg")
+
+
+class ComplaintTests(BaseAPITest):
+    """Réclamations : signaler un utilisateur, un trajet, ou contacter le support."""
+
+    def setUp(self):
+        self.driver = self.register("karim@um6p.ma", first="Karim")
+        self.auth(self.driver)
+        self.trip_id = self.make_trip().data["id"]
+        self.passenger = self.register("sara@um6p.ma", first="Sara")
+        self.auth(self.passenger)
+
+    def post(self, **data):
+        return self.client.post("/api/complaints/", data, format="json")
+
+    def test_report_user_trip_and_support(self):
+        uid = self.driver["user"]["id"]
+        r1 = self.post(kind="user", category="behavior", target_user_id=uid, message="Il a été très impoli.")
+        self.assertEqual(r1.status_code, 201, r1.data)
+        self.assertEqual(r1.data["target_user"]["id"], uid)
+        self.assertNotIn("email", r1.data["target_user"])
+        r2 = self.post(kind="trip", category="price", trip_id=self.trip_id, message="Prix bien trop élevé.")
+        self.assertEqual(r2.status_code, 201, r2.data)
+        self.assertEqual(r2.data["target_user"]["id"], uid)  # le conducteur est rattaché
+        r3 = self.post(kind="support", category="bug", message="L'app plante à l'ouverture de la carte.")
+        self.assertEqual(r3.status_code, 201, r3.data)
+        self.assertEqual(r3.data["status"], "open")
+        self.assertEqual(len(self.client.get("/api/complaints/").data["results"]), 3)
+
+    def test_invalid_complaints(self):
+        me = self.passenger["user"]["id"]
+        self.assertEqual(self.post(kind="user", category="behavior", target_user_id=me,
+                                   message="Je me signale moi-même.").status_code, 400)
+        self.assertEqual(self.post(kind="support", category="price", message="Mauvais motif ici.").status_code, 400)
+        self.assertEqual(self.post(kind="support", category="bug", message="court").status_code, 400)
+        self.auth(self.driver)
+        self.assertEqual(self.post(kind="trip", category="fraud", trip_id=self.trip_id,
+                                   message="Mon propre trajet signalé.").status_code, 400)
+
+
+@override_settings(DEBUG=True)
+class StaffSpaceTests(BaseAPITest):
+    """Espace équipe : réservé à is_staff ; cartes, réclamations, SOS, utilisateurs, avis."""
+
+    def setUp(self):
+        self.staff = self.register("equipe@um6p.ma", first="Equipe")
+        User.objects.filter(email="equipe@um6p.ma").update(is_staff=True)
+        self.driver = self.register("karim@um6p.ma", first="Karim")
+        self.auth(self.driver)
+        self.trip_id = self.make_trip().data["id"]
+        self.student = self.register("sara@um6p.ma", first="Sara", school=False)
+
+    def test_reserved_to_staff(self):
+        self.auth(self.driver)
+        self.assertEqual(self.client.get("/api/staff/dashboard/").status_code, 403)
+        self.assertFalse(self.client.get("/api/me/").data["is_staff"])
+        self.auth(self.staff)
+        res = self.client.get("/api/staff/dashboard/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["trips_upcoming"], 1)
+        self.assertTrue(self.client.get("/api/me/").data["is_staff"])
+
+    def test_validate_student_card(self):
+        from django.core.files.base import ContentFile
+
+        m = Membership.objects.get(user__email="sara@um6p.ma")
+        m.method = Membership.Method.CARD
+        m.card_image.save("carte.jpg", ContentFile(b"fake-image"), save=True)
+        self.auth(self.staff)
+        cards = self.client.get("/api/staff/cards/").data
+        self.assertEqual(len(cards), 1)
+        url = cards[0]["card_url"]
+        self.client.credentials()  # le lien signé suffit, sans connexion
+        img = self.client.get(url.replace("http://testserver", ""))
+        self.assertEqual(img.status_code, 200)
+        self.assertEqual(b"".join(img.streaming_content), b"fake-image")
+        self.assertEqual(self.client.get("/api/staff/card-image/faux/").status_code, 404)
+        self.auth(self.staff)
+        res = self.client.post(f"/api/staff/cards/{m.id}/approve/")
+        self.assertEqual(res.data["status"], "verified")
+        self.assertEqual(self.client.get("/api/staff/cards/").data, [])
+        self.assertTrue(Notification.objects.filter(recipient__email="sara@um6p.ma", kind="community_verified").exists())
+
+    def test_reject_card_with_reason(self):
+        m = Membership.objects.get(user__email="sara@um6p.ma")
+        m.method = Membership.Method.CARD
+        m.save()
+        self.auth(self.staff)
+        res = self.client.post(f"/api/staff/cards/{m.id}/reject/", {"reason": "Photo floue"}, format="json")
+        self.assertEqual(res.data["status"], "rejected")
+        self.assertEqual(res.data["rejection_reason"], "Photo floue")
+
+    def test_answer_complaint_notifies_author(self):
+        self.auth(self.driver)
+        c = self.client.post("/api/complaints/", {"kind": "support", "category": "account",
+                                                  "message": "Je n'arrive pas à changer ma photo."}, format="json")
+        self.auth(self.staff)
+        self.assertEqual(len(self.client.get("/api/staff/complaints/").data["results"]), 1)
+        res = self.client.patch(f"/api/staff/complaints/{c.data['id']}/",
+                                {"status": "resolved", "staff_reply": "C'est corrigé, réessaie."}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data["handled_by"], "Equipe Test")
+        self.assertIsNotNone(res.data["resolved_at"])
+        self.assertEqual(self.client.get("/api/staff/complaints/").data["results"], [])
+        n = Notification.objects.get(recipient__email="karim@um6p.ma", kind="support_update")
+        self.assertEqual(n.body, "C'est corrigé, réessaie.")
+        self.auth(self.driver)
+        self.assertEqual(self.client.get("/api/complaints/").data["results"][0]["staff_reply"], "C'est corrigé, réessaie.")
+
+    def test_sos_follow_up(self):
+        from trips.models import SosAlert, Trip
+
+        alert = SosAlert.objects.create(trip=Trip.objects.get(id=self.trip_id),
+                                        user=User.objects.get(email="karim@um6p.ma"), latitude=32.2, longitude=-7.9)
+        self.auth(self.staff)
+        data = self.client.get("/api/staff/sos/?handled=false").data["results"]
+        self.assertEqual(data[0]["user"]["email"], "karim@um6p.ma")
+        self.assertIn("maps.google.com", data[0]["map_url"])
+        res = self.client.patch(f"/api/staff/sos/{alert.id}/", {"handled": True, "note": "Rappelé, tout va bien."},
+                                format="json")
+        self.assertTrue(res.data["handled"])
+        self.assertEqual(self.client.get("/api/staff/dashboard/").data["sos_open"], 0)
+
+    def test_block_user_cancels_trips_and_login(self):
+        from trips.models import Trip
+
+        uid = self.driver["user"]["id"]
+        self.auth(self.staff)
+        found = self.client.get("/api/staff/users/?search=karim").data["results"]
+        self.assertEqual(found[0]["trips_count"], 1)
+        res = self.client.post(f"/api/staff/users/{uid}/block/")
+        self.assertFalse(res.data["is_active"])
+        self.assertEqual(Trip.objects.get(id=self.trip_id).status, "cancelled")
+        self.client.credentials()
+        login = self.client.post("/api/auth/login/", {"email": "karim@um6p.ma", "password": PASSWORD}, format="json")
+        self.assertEqual(login.status_code, 401)
+        self.auth(self.staff)
+        self.assertTrue(self.client.post(f"/api/staff/users/{uid}/unblock/").data["is_active"])
+        own = self.staff["user"]["id"]
+        self.assertEqual(self.client.post(f"/api/staff/users/{own}/block/").status_code, 400)
+
+    def test_moderate_reported_review(self):
+        from reviews.models import Review
+        from trips.models import Trip
+
+        trip = Trip.objects.get(id=self.trip_id)
+        review = Review.objects.create(trip=trip, author=User.objects.get(email="sara@um6p.ma"),
+                                       target=trip.driver, rating=1, comment="Insulte", is_reported=True,
+                                       report_reason="Propos injurieux")
+        self.auth(self.staff)
+        self.assertEqual(len(self.client.get("/api/staff/reviews/").data), 1)
+        self.assertTrue(self.client.post(f"/api/staff/reviews/{review.id}/hide/").data["is_hidden"])

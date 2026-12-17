@@ -18,6 +18,7 @@ class Notification(models.Model):
         REVIEW_RECEIVED = "review_received", "Avis reçu"
         COMMUNITY_VERIFIED = "community_verified", "Communauté validée"
         COMMUNITY_REJECTED = "community_rejected", "Vérification refusée"
+        SUPPORT_UPDATE = "support_update", "Réponse du support"
 
     recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications")
     kind = models.CharField(max_length=20, choices=Kind.choices)

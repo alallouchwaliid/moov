@@ -80,6 +80,7 @@ INSTALLED_APPS = [
     "reviews",
     "notifications",
     "communities",
+    "support",
 ]
 
 MIDDLEWARE = [
