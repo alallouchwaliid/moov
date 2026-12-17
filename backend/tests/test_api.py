@@ -818,3 +818,26 @@ class StaffSpaceTests(BaseAPITest):
         self.auth(self.staff)
         self.assertEqual(len(self.client.get("/api/staff/reviews/").data), 1)
         self.assertTrue(self.client.post(f"/api/staff/reviews/{review.id}/hide/").data["is_hidden"])
+
+
+class EnsureSuperuserTests(BaseAPITest):
+    def test_creates_admin_or_promotes_existing_account(self):
+        import os
+        from unittest import mock
+
+        from django.core.management import call_command
+
+        with mock.patch.dict(os.environ, {"DJANGO_SUPERUSER_EMAIL": "chef@moov.ma",
+                                          "DJANGO_SUPERUSER_PASSWORD": "Un-mot-de-passe-1"}):
+            call_command("ensure_superuser", stdout=open(os.devnull, "w"))
+        admin = User.objects.get(email="chef@moov.ma")
+        self.assertTrue(admin.is_superuser and admin.is_staff)
+        self.assertTrue(admin.check_password("Un-mot-de-passe-1"))
+
+        self.register("sara@um6p.ma", first="Sara")
+        with mock.patch.dict(os.environ, {"DJANGO_SUPERUSER_EMAIL": "Sara@um6p.ma",
+                                          "DJANGO_SUPERUSER_PASSWORD": "autre-mot-de-passe"}):
+            call_command("ensure_superuser", stdout=open(os.devnull, "w"))
+        sara = User.objects.get(email="sara@um6p.ma")
+        self.assertTrue(sara.is_superuser and sara.is_staff)
+        self.assertTrue(sara.check_password(PASSWORD))  # mot de passe inchangé
