@@ -9,6 +9,7 @@ import '../../utils/format.dart';
 import '../../utils/places.dart';
 import '../../widgets/common.dart';
 import '../../widgets/suggest_field.dart';
+import '../main_shell.dart';
 import '../notifications_screen.dart';
 import '../search/results_screen.dart';
 
@@ -121,20 +122,31 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Row(
               children: [
-                user != null
-                    ? UserAvatar(user)
-                    : ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.asset('assets/logo.jpeg', width: 46, height: 46)),
-                const SizedBox(width: 12),
+                // Photo + « Bonjour … » : un appui ouvre l'onglet Profil.
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(user != null ? 'Bonjour ${user.firstName}' : 'Bienvenue sur',
-                          style: Theme.of(context).textTheme.bodySmall),
-                      const Text('MOOV', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700)),
-                    ],
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: user == null ? null : () => MainShell.switchTab(3),
+                    child: Row(
+                      children: [
+                        user != null
+                            ? Tooltip(message: 'Mon profil', child: UserAvatar(user))
+                            : ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.asset('assets/logo.jpeg', width: 46, height: 46)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(user != null ? 'Bonjour ${user.firstName}' : 'Bienvenue sur',
+                                  style: Theme.of(context).textTheme.bodySmall),
+                              const Text('MOOV', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 if (user != null)
