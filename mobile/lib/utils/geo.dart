@@ -148,3 +148,34 @@ class MyLocation {
     }
   }
 }
+
+/// Itinéraire routier entre deux points (OSRM, service gratuit d'OpenStreetMap, sans clé).
+class RoadRoute {
+  const RoadRoute(this.points, this.meters, this.seconds);
+
+  final List<LatLng> points;
+  final double meters;
+  final double seconds;
+
+  static Future<RoadRoute?> between(LatLng from, LatLng to) async {
+    try {
+      final uri = Uri.https('router.project-osrm.org',
+          '/route/v1/driving/${from.longitude},${from.latitude};${to.longitude},${to.latitude}',
+          {'overview': 'full', 'geometries': 'geojson'});
+      final res = await http.get(uri).timeout(const Duration(seconds: 12));
+      if (res.statusCode != 200) return null;
+      final routes = (jsonDecode(res.body) as Map<String, dynamic>)['routes'] as List<dynamic>?;
+      if (routes == null || routes.isEmpty) return null;
+      final r = routes.first as Map<String, dynamic>;
+      final coords = (r['geometry'] as Map<String, dynamic>)['coordinates'] as List<dynamic>;
+      return RoadRoute(
+        [for (final c in coords) LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble())],
+        (r['distance'] as num).toDouble(),
+        (r['duration'] as num).toDouble(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}
+

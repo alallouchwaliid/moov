@@ -8,6 +8,7 @@ import '../../utils/format.dart';
 import '../../widgets/common.dart';
 import '../profile/public_profile_screen.dart';
 import '../reviews/review_form_screen.dart';
+import '../trip/live_trip_screen.dart';
 import '../trip/trip_detail_screen.dart';
 
 /// Réservation côté passager : statut, contact du conducteur, annulation, avis.
@@ -102,6 +103,16 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
             ),
           ]),
         ),
+        if (b.isAccepted && t.isPublished) ...[
+          MoovButton(
+            label: t.isLive ? 'Trajet en cours : carte et SOS' : 'Carte du trajet et SOS',
+            icon: Icons.navigation_outlined,
+            secondary: !t.isLive,
+            onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => LiveTripScreen(trip: t, driverContact: b.contact))),
+          ),
+          const SizedBox(height: 16),
+        ],
         Row(children: [
           Expanded(child: Text(plural(b.seats, 'place réservée', 'places réservées'))),
           Text(formatPrice(b.totalPrice), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),

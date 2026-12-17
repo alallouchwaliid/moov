@@ -186,6 +186,14 @@ class Trip {
   bool get isCompleted => status == 'completed';
   bool get isCancelled => status == 'cancelled';
   bool get hasStarted => departureTime.isBefore(DateTime.now());
+
+  /// Période du trajet « en direct » : d'1 h avant le départ à 2 h après l'arrivée prévue.
+  bool get isLive {
+    if (!isPublished) return false;
+    final now = DateTime.now();
+    final end = (arrivalTime ?? departureTime.add(const Duration(hours: 6))).add(const Duration(hours: 2));
+    return now.isAfter(departureTime.subtract(const Duration(hours: 1))) && now.isBefore(end);
+  }
   int get bookedSeats => seatsTotal - availableSeats;
 
   factory Trip.fromJson(Map<String, dynamic> j) {

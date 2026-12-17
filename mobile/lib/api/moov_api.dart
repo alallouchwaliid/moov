@@ -2,6 +2,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../models/models.dart';
+import '../utils/geo.dart';
 import 'api_client.dart';
 
 /// Critères de recherche de trajets.
@@ -101,6 +102,17 @@ class MoovApi {
       Paged.fromJson(await api.get('/trips/', query: q.toQuery(page)), Trip.fromJson);
 
   static Future<Trip> trip(int id) async => Trip.fromJson(await api.get('/trips/$id/') as Map<String, dynamic>);
+
+  /// Bouton SOS : l'équipe MOOV reçoit la position, le trajet, le conducteur et le véhicule.
+  /// Renvoie (équipe prévenue ?, message du serveur).
+  static Future<(bool, String)> sendSos(int tripId, {double? lat, double? lng, String action = ''}) async {
+    final res = await api.post('/trips/$tripId/sos/', {
+      'latitude': lat == null ? null : round6(lat),
+      'longitude': lng == null ? null : round6(lng),
+      'action': action,
+    }) as Map<String, dynamic>;
+    return (res['sent'] as bool? ?? false, res['detail'] as String? ?? '');
+  }
 
   /// Trajets à venir d'un conducteur (visibles par moi : même école).
   static Future<List<Trip>> driverTrips(int driverId) async =>

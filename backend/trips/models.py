@@ -107,3 +107,32 @@ class SavedRoute(models.Model):
 
     def __str__(self):
         return f"{self.departure_city} → {self.arrival_city}"
+
+
+class SosAlert(models.Model):
+    """Alerte d'urgence déclenchée pendant un trajet (bouton SOS de l'app). L'équipe MOOV est prévenue par email."""
+
+    trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name="sos_alerts", verbose_name="trajet")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sos_alerts", verbose_name="membre"
+    )
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    action = models.CharField("action choisie", max_length=30, blank=True)
+    handled = models.BooleanField("traitée", default=False)
+    note = models.TextField("suivi par l'équipe", blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "alerte SOS"
+        verbose_name_plural = "alertes SOS"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"SOS {self.user} · {self.trip} · {self.created_at:%d/%m %H:%M}"
+
+    @property
+    def map_url(self):
+        if self.latitude is None or self.longitude is None:
+            return ""
+        return f"https://maps.google.com/?q={self.latitude},{self.longitude}"

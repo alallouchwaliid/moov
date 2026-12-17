@@ -1,8 +1,9 @@
 from django.contrib import admin
+from django.utils.html import format_html
 
 from bookings.models import Booking
 
-from .models import SavedRoute, Trip
+from .models import SavedRoute, SosAlert, Trip
 
 
 class BookingInline(admin.TabularInline):
@@ -31,3 +32,20 @@ class TripAdmin(admin.ModelAdmin):
 @admin.register(SavedRoute)
 class SavedRouteAdmin(admin.ModelAdmin):
     list_display = ["__str__", "user", "created_at"]
+
+
+@admin.register(SosAlert)
+class SosAlertAdmin(admin.ModelAdmin):
+    """Alertes d'urgence : à rappeler en priorité, puis cocher « traitée » et noter le suivi."""
+
+    list_display = ["created_at", "user", "trip", "action", "carte", "handled"]
+    list_filter = ["handled", "action"]
+    list_editable = ["handled"]
+    search_fields = ["user__email", "user__last_name", "trip__departure_city", "trip__arrival_city"]
+    raw_id_fields = ["user", "trip"]
+    readonly_fields = ["created_at", "carte"]
+
+    @admin.display(description="position")
+    def carte(self, obj):
+        return format_html('<a href="{}" target="_blank">Voir sur la carte</a>', obj.map_url) if obj.map_url else "—"
+

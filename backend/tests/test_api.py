@@ -401,6 +401,61 @@ class PublicProfileTests(BaseAPITest):
         self.assertEqual(self.client.get(f"/api/users/{self.driver['user']['id']}/").status_code, 401)
 
 
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+                   SOS_ALERT_EMAILS=["equipe@moov.ma", "admin@moov.ma"])
+class SosTests(BaseAPITest):
+    """Bouton SOS pendant le trajet : l'équipe MOOV reçoit la position, le trajet, le conducteur et le véhicule."""
+
+    def setUp(self):
+        self.driver = self.register("karim@um6p.ma", first="Karim")
+        self.auth(self.driver)
+        self.client.post("/api/me/vehicles/", {"brand": "Dacia", "model": "Logan", "color": "Gris",
+                                               "plate_number": "12345-A-6", "seats": 3}, format="json")
+        vehicle_id = self.client.get("/api/me/vehicles/").data["results"][0]["id"]
+        self.trip_id = self.make_trip(vehicle_id=vehicle_id).data["id"]
+        self.passenger = self.register("sara@um6p.ma", first="Sara")
+        self.auth(self.passenger)
+        booking = self.client.post("/api/bookings/", {"trip_id": self.trip_id}, format="json").data["id"]
+        self.auth(self.driver)
+        self.client.post(f"/api/bookings/{booking}/accept/")
+        self.auth(self.passenger)
+
+    def test_passenger_sos_alerts_team_with_position_and_car(self):
+        from django.core import mail
+
+        from trips.models import SosAlert
+
+        mail.outbox.clear()
+        res = self.client.post(f"/api/trips/{self.trip_id}/sos/",
+                               {"latitude": 32.2280, "longitude": -7.9410, "action": "police"}, format="json")
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertTrue(res.data["sent"])
+        alert = SosAlert.objects.get()
+        self.assertEqual(alert.user.email, "sara@um6p.ma")
+        self.assertEqual(sorted(m.to[0] for m in mail.outbox), ["admin@moov.ma", "equipe@moov.ma"])
+        body = mail.outbox[0].body
+        self.assertIn("https://maps.google.com/?q=32.228000,-7.941000", body)
+        self.assertIn("12345-A-6", body)
+        self.assertIn("karim@um6p.ma", body)
+        self.assertIn("SOS", mail.outbox[0].subject)
+
+    def test_sos_without_gps_still_works(self):
+        res = self.client.post(f"/api/trips/{self.trip_id}/sos/", {}, format="json")
+        self.assertEqual(res.status_code, 201, res.data)
+
+    @override_settings(SOS_ALERT_EMAILS=[], EMAIL_HOST_USER="")
+    def test_sos_says_so_when_nobody_could_be_emailed(self):
+        res = self.client.post(f"/api/trips/{self.trip_id}/sos/", {}, format="json")
+        self.assertEqual(res.status_code, 201)
+        self.assertFalse(res.data["sent"])
+        self.assertIn("19", res.data["detail"])
+
+    def test_stranger_cannot_send_sos(self):
+        other = self.register("ali@um6p.ma", first="Ali")
+        self.auth(other)
+        self.assertEqual(self.client.post(f"/api/trips/{self.trip_id}/sos/", {}, format="json").status_code, 403)
+
+
 def _firebase_account():
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import rsa

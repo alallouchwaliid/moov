@@ -300,3 +300,6 @@ LOGGING = {
 # --- Notifications push (Firebase Cloud Messaging) : contenu JSON du compte de service Firebase.
 FIREBASE_SERVICE_ACCOUNT = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
 PUSH_SYNC = False  # True dans les tests : envoi immédiat au lieu d'un fil en arrière-plan
+
+# --- Alertes SOS (bouton d'urgence pendant un trajet) : emails de l'équipe à prévenir, séparés par des virgules.
+SOS_ALERT_EMAILS = env_list("SOS_ALERT_EMAILS", "")

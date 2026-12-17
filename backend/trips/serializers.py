@@ -113,3 +113,14 @@ class SavedRouteSerializer(serializers.ModelSerializer):
         model = SavedRoute
         fields = ["id", "departure_city", "departure_place", "arrival_city", "arrival_place", "created_at"]
         read_only_fields = ["id", "created_at"]
+
+
+class SosSerializer(serializers.Serializer):
+    """Position au moment de l'alerte (facultative si le GPS est refusé) et action choisie."""
+
+    latitude = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True,
+                                        min_value=-90, max_value=90)
+    longitude = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True,
+                                         min_value=-180, max_value=180)
+    action = serializers.CharField(max_length=30, required=False, allow_blank=True)
+

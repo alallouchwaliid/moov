@@ -13,9 +13,10 @@ from bookings.serializers import BookingSerializer
 from notifications.services import notify
 
 from .filters import TripFilter
-from .models import SavedRoute, Trip
+from .models import SavedRoute, SosAlert, Trip
 from .permissions import IsDriverOrReadOnly
-from .serializers import SavedRouteSerializer, TripSerializer
+from .serializers import SavedRouteSerializer, SosSerializer, TripSerializer
+from .sos import alert_team
 
 
 class TripViewSet(viewsets.ModelViewSet):
@@ -38,7 +39,7 @@ class TripViewSet(viewsets.ModelViewSet):
     ordering = ["departure_time"]
 
     def get_permissions(self):
-        if self.action in ("list", "retrieve"):
+        if self.action in ("list", "retrieve", "sos"):
             return [permissions.IsAuthenticated()]
         return [permissions.IsAuthenticated(), IsDriverOrReadOnly()]
 
@@ -122,6 +123,27 @@ class TripViewSet(viewsets.ModelViewSet):
                 trip=trip, booking=booking,
             )
         return Response(self.get_serializer(trip).data)
+
+    @extend_schema(request=SosSerializer, responses=None)
+    @action(detail=True, methods=["post"])
+    def sos(self, request, pk=None):
+        """Bouton SOS pendant le trajet (conducteur ou passager accepté) : alerte l'équipe MOOV par email."""
+        trip = self.get_object()
+        user = request.user
+        is_member = trip.driver_id == user.id or trip.bookings.filter(
+            passenger=user, status=Booking.Status.ACCEPTED
+        ).exists()
+        if not is_member:
+            return Response({"detail": "Seuls le conducteur et les passagers du trajet peuvent envoyer une alerte."},
+                            status=status.HTTP_403_FORBIDDEN)
+        data = SosSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        alert = SosAlert.objects.create(trip=trip, user=user, **data.validated_data)
+        if alert_team(alert):
+            detail, sent = "L'équipe MOOV a été prévenue et va te rappeler.", True
+        else:
+            detail, sent = "Alerte enregistrée, mais l'équipe n'a pas pu être prévenue. Appelle le 19 ou le 177.", False
+        return Response({"detail": detail, "sent": sent, "id": alert.id}, status=status.HTTP_201_CREATED)
 
     @extend_schema(responses=BookingSerializer(many=True))
     @action(detail=True, methods=["get"])

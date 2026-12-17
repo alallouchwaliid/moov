@@ -7,6 +7,7 @@ import '../../utils/format.dart';
 import '../../widgets/common.dart';
 import '../bookings/booking_detail_screen.dart';
 import '../profile/public_profile_screen.dart';
+import '../trip/live_trip_screen.dart';
 import '../reviews/review_form_screen.dart';
 
 /// Gestion d'un trajet par son conducteur : demandes, annulation, fin du trajet, avis.
@@ -116,6 +117,16 @@ class _ManageTripScreenState extends State<ManageTripScreen> {
             ]),
           ]),
         ),
+        if (t.isPublished) ...[
+          const SizedBox(height: 12),
+          MoovButton(
+            label: t.isLive ? 'Trajet en cours : carte et SOS' : 'Carte du trajet et SOS',
+            icon: Icons.navigation_outlined,
+            secondary: !t.isLive,
+            onPressed: () =>
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => LiveTripScreen(trip: t))),
+          ),
+        ],
         if (pending.isNotEmpty) ...[
           SectionTitle('Demandes en attente (${pending.length})'),
           for (final b in pending) _requestCard(b, t),
