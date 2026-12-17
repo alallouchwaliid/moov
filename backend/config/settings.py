@@ -60,6 +60,7 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
 
 INSTALLED_APPS = [
+    "jazzmin",  # thème du back-office (avant django.contrib.admin)
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -304,3 +305,46 @@ PUSH_SYNC = False  # True dans les tests : envoi immédiat au lieu d'un fil en a
 
 # --- Alertes SOS (bouton d'urgence pendant un trajet) : emails de l'équipe à prévenir, séparés par des virgules.
 SOS_ALERT_EMAILS = env_list("SOS_ALERT_EMAILS", "")
+
+# --- Back-office (thème Jazzmin aux couleurs de MOOV), pensé pour les membres de l'équipe.
+JAZZMIN_SETTINGS = {
+    "site_title": "MOOV Équipe",
+    "site_header": "MOOV",
+    "site_brand": "MOOV Équipe",
+    "site_logo": "moov/logo.jpeg",
+    "login_logo": "moov/logo.jpeg",
+    "site_icon": "moov/logo.jpeg",
+    "site_logo_classes": "img-rounded",
+    "welcome_sign": "Espace de l'équipe MOOV",
+    "copyright": "MOOV · covoiturage universitaire",
+    "search_model": ["accounts.User", "trips.Trip"],
+    "topmenu_links": [
+        {"name": "Accueil", "url": "admin:index"},
+        {"name": "Ouvrir l'application", "url": "/app/", "new_window": True},
+    ],
+    "usermenu_links": [{"name": "Ouvrir l'application", "url": "/app/", "new_window": True, "icon": "fas fa-mobile-alt"}],
+    "show_sidebar": True,
+    "navigation_expanded": True,
+    "hide_apps": ["token_blacklist"],
+    "order_with_respect_to": [
+        "trips.sosalert", "communities.membership", "support", "reviews", "accounts", "trips", "bookings",
+        "communities", "notifications", "auth",
+    ],
+    "icons": {
+        "auth": "fas fa-users-cog", "auth.group": "fas fa-users",
+        "accounts.user": "fas fa-user", "accounts.vehicle": "fas fa-car",
+        "trips.trip": "fas fa-route", "trips.savedroute": "fas fa-bookmark", "trips.sosalert": "fas fa-life-ring",
+        "bookings.booking": "fas fa-ticket-alt", "reviews.review": "fas fa-star",
+        "communities.university": "fas fa-university", "communities.community": "fas fa-school",
+        "communities.membership": "fas fa-id-card", "notifications.notification": "fas fa-bell",
+        "notifications.device": "fas fa-mobile-alt", "support.complaint": "fas fa-headset",
+    },
+    "default_icon_parents": "fas fa-folder",
+    "default_icon_children": "fas fa-circle",
+    "related_modal_active": False,
+    "custom_css": "moov/admin.css",
+    "changeform_format": "horizontal_tabs",
+    "language_chooser": False,
+    "show_ui_builder": False,
+}
+JAZZMIN_UI_TWEAKS = {"theme": "flatly"}

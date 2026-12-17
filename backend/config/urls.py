@@ -11,6 +11,7 @@ from accounts.relay import send_email_relay
 
 admin.site.site_header = "MOOV — Administration"
 admin.site.site_title = "MOOV Admin"
+admin.site.index_template = "admin/moov_index.html"  # accueil « À traiter » pour l'équipe
 admin.site.index_title = "Back-office"
 
 

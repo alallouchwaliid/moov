@@ -1,0 +1,33 @@
+/* Back-office MOOV (Jazzmin / AdminLTE 4) aux couleurs de l'application. */
+:root { --moov-blue: #1E4598; --moov-navy: #17263E; --moov-soft: #E9EFFF; --moov-muted: #5A667C; }
+
+/* Barre du haut bleue, menu latéral bleu nuit */
+.app-header { background: var(--moov-blue) !important; border: 0; }
+.app-header .nav-link, .app-header .navbar-nav i, .app-header a { color: #fff !important; }
+.app-sidebar { background: var(--moov-navy) !important; }
+.app-sidebar .nav-link, .app-sidebar .brand-text, .app-sidebar .nav-header, .app-sidebar p { color: #DDE5F7 !important; }
+.app-sidebar .nav-link.active, .app-sidebar .nav-link:hover { background: var(--moov-blue) !important; color: #fff !important; }
+.app-sidebar .brand-link { border-color: rgba(255, 255, 255, .1) !important; }
+.brand-image { border-radius: 10px; background: #fff; }
+
+/* Boutons, liens et pagination en bleu MOOV */
+.btn-primary, .bg-primary, .page-item.active .page-link { background-color: var(--moov-blue) !important; border-color: var(--moov-blue) !important; }
+a { color: var(--moov-blue); }
+
+/* Accueil « À traiter » */
+.moov-intro h4 { font-weight: 700; color: var(--moov-navy); margin-bottom: 2px; }
+.moov-intro p { color: var(--moov-muted); }
+.moov-todo > div { margin-bottom: 16px; }
+.moov-todo .small-box { position: relative; border-radius: 16px; text-decoration: none; overflow: hidden;
+  min-height: 0; box-shadow: 0 2px 10px rgba(23, 38, 62, .08); }
+.moov-todo .small-box .inner { padding: 14px 16px 8px; }
+.moov-todo .small-box h3 { font-size: 2rem; font-weight: 800; margin: 0; }
+.moov-todo .small-box p { margin: 2px 0 0; line-height: 1.3; }
+.moov-todo .small-box .icon { position: absolute; top: 14px; right: 16px; font-size: 2rem; opacity: .35; }
+.moov-todo .small-box-footer { display: block; padding: 6px; text-align: center; background: rgba(0, 0, 0, .06); color: inherit; }
+.moov-todo .small-box.bg-light { background: #F4F6FC !important; color: var(--moov-muted) !important; }
+.moov-todo .small-box.bg-light small { color: var(--moov-muted) !important; }
+.moov-todo .small-box:not(.bg-light), .moov-todo .small-box:not(.bg-light) * { color: #fff !important; }
+.moov-todo .small-box.bg-warning { background: #E49B0F !important; }
+
+.login-logo img, .login-box .brand-image { border-radius: 16px; }

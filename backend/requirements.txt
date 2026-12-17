@@ -11,3 +11,4 @@ whitenoise>=6.7
 dj-database-url>=2.2
 django-storages[s3]>=1.14
 cryptography>=42
+django-jazzmin>=3.0

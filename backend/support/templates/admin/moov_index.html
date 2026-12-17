@@ -1,0 +1,27 @@
+{% extends "admin/index.html" %}
+{% load moov_admin %}
+
+{% block content_title %}Bonjour {{ request.user.first_name|default:request.user.email }} 👋{% endblock %}
+
+{% block content %}
+{% moov_todo as todo %}
+<div class="moov-intro">
+  <h4>À traiter aujourd'hui</h4>
+  <p>Cliquez sur une carte pour voir la liste. Le menu de gauche donne accès à tout le reste.</p>
+</div>
+<div class="row moov-todo">
+  {% for t in todo %}
+  <div class="col-lg-3 col-6">
+    <a href="{{ t.url }}" class="small-box bg-{% if t.count %}{{ t.color }}{% else %}light{% endif %} d-block">
+      <div class="inner">
+        <h3>{{ t.count }}</h3>
+        <p><strong>{{ t.label }}</strong><br><small>{{ t.hint }}</small></p>
+      </div>
+      <div class="icon"><i class="{{ t.icon }}"></i></div>
+      <span class="small-box-footer">Ouvrir <i class="fas fa-arrow-circle-right"></i></span>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{{ block.super }}
+{% endblock %}

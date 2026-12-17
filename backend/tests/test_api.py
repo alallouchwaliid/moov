@@ -841,3 +841,35 @@ class EnsureSuperuserTests(BaseAPITest):
         sara = User.objects.get(email="sara@um6p.ma")
         self.assertTrue(sara.is_superuser and sara.is_staff)
         self.assertTrue(sara.check_password(PASSWORD))  # mot de passe inchangé
+
+
+class TeamBackOfficeTests(BaseAPITest):
+    """Back-office : un membre simple de l'équipe (groupe « Équipe MOOV ») n'a que les droits utiles."""
+
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        from django.core.management import call_command
+        import os
+
+        call_command("setup_team_group", stdout=open(os.devnull, "w"))
+        self.boss = User.objects.create_superuser(email="chef@moov.ma", password=PASSWORD)
+        self.member = User.objects.create_user(email="membre@moov.ma", password=PASSWORD, is_staff=True)
+        self.member.groups.add(Group.objects.get(name="Équipe MOOV"))
+        self.client.force_login(self.member)
+
+    def test_dashboard_and_allowed_pages(self):
+        home = self.client.get("/admin/")
+        self.assertEqual(home.status_code, 200)
+        self.assertContains(home, "À traiter aujourd")
+        for url in ("/admin/support/complaint/", "/admin/trips/sosalert/", "/admin/communities/membership/",
+                    "/admin/accounts/user/"):
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+
+    def test_member_cannot_escalate_or_touch_admins(self):
+        users = self.client.get("/admin/accounts/user/")
+        self.assertNotContains(users, "chef@moov.ma")  # les superutilisateurs sont cachés
+        self.assertEqual(self.client.get(f"/admin/accounts/user/{self.boss.pk}/change/").status_code, 302)
+        page = self.client.get(f"/admin/accounts/user/{self.member.pk}/change/")
+        self.assertNotContains(page, 'name="is_superuser"')
+        self.assertEqual(self.client.get(f"/admin/accounts/user/{self.member.pk}/password/").status_code, 403)
+        self.assertEqual(self.client.get("/admin/auth/group/").status_code, 403)
