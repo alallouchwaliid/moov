@@ -401,6 +401,103 @@ class PublicProfileTests(BaseAPITest):
         self.assertEqual(self.client.get(f"/api/users/{self.driver['user']['id']}/").status_code, 401)
 
 
+def _firebase_account():
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                            serialization.NoEncryption()).decode()
+    import json
+    return json.dumps({"project_id": "moov-test", "client_email": "push@moov-test.iam.gserviceaccount.com",
+                       "private_key": pem})
+
+
+@override_settings(PUSH_SYNC=True)
+class PushNotificationTests(BaseAPITest):
+    """Chaque notification part aussi en push (Firebase) sur les téléphones du destinataire."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.account = _firebase_account()
+
+    def setUp(self):
+        from notifications import push
+
+        push._cache.update(token=None, expires=0)
+        self.driver = self.register("karim@um6p.ma", first="Karim")
+        self.auth(self.driver)
+        self.trip_id = self.make_trip().data["id"]
+        res = self.client.post("/api/devices/", {"token": "tel-karim", "platform": "android"}, format="json")
+        self.assertEqual(res.status_code, 201)
+        self.passenger = self.register("sara@um6p.ma", first="Sara")
+        self.auth(self.passenger)
+
+    @staticmethod
+    def _response(body=b"{}"):
+        class FakeResponse:
+            def read(self):
+                return body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        return FakeResponse()
+
+    def _book(self, urlopen_side_effect):
+        from unittest import mock
+
+        with override_settings(FIREBASE_SERVICE_ACCOUNT=self.account), mock.patch(
+            "urllib.request.urlopen", side_effect=urlopen_side_effect
+        ) as urlopen, self.captureOnCommitCallbacks(execute=True):
+            res = self.client.post("/api/bookings/", {"trip_id": self.trip_id, "seats": 1}, format="json")
+        self.assertEqual(res.status_code, 201, res.data)
+        return urlopen
+
+    def test_driver_phone_gets_push_when_someone_books(self):
+        import json
+
+        urlopen = self._book([self._response(b'{"access_token": "jeton", "expires_in": 3600}'),
+                              self._response()])
+        self.assertEqual(urlopen.call_count, 2)
+        send = urlopen.call_args_list[1][0][0]
+        self.assertEqual(send.full_url, "https://fcm.googleapis.com/v1/projects/moov-test/messages:send")
+        self.assertEqual(send.get_header("Authorization"), "Bearer jeton")
+        message = json.loads(send.data)["message"]
+        self.assertEqual(message["token"], "tel-karim")
+        self.assertEqual(message["data"]["kind"], "booking_request")
+        self.assertEqual(message["data"]["trip_id"], str(self.trip_id))
+        self.assertTrue(message["notification"]["title"])
+
+    def test_expired_phone_token_is_forgotten(self):
+        import io
+        import urllib.error
+
+        from notifications.models import Device
+
+        gone = urllib.error.HTTPError("url", 404, "Not Found", {}, io.BytesIO(b'{"error": "UNREGISTERED"}'))
+        self._book([self._response(b'{"access_token": "jeton", "expires_in": 3600}'), gone])
+        self.assertFalse(Device.objects.filter(token="tel-karim").exists())
+
+    def test_no_push_without_firebase_config(self):
+        from unittest import mock
+
+        with mock.patch("urllib.request.urlopen") as urlopen, self.captureOnCommitCallbacks(execute=True):
+            self.client.post("/api/bookings/", {"trip_id": self.trip_id, "seats": 1}, format="json")
+        urlopen.assert_not_called()
+
+    def test_phone_moves_to_last_account_and_can_be_removed(self):
+        from notifications.models import Device
+
+        self.client.post("/api/devices/", {"token": "tel-karim"}, format="json")
+        self.assertEqual(Device.objects.get(token="tel-karim").user.email, "sara@um6p.ma")
+        self.assertEqual(self.client.post("/api/devices/remove/", {"token": "tel-karim"}, format="json").status_code, 204)
+        self.assertFalse(Device.objects.exists())
+
+
 class EmailRelayBackendTests(BaseAPITest):
     """Render envoie les emails au relais PythonAnywhere (SMTP Gmail), Brevo en secours."""
 

@@ -296,3 +296,7 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": "WARNING"},
     "loggers": {"django": {"handlers": ["console"], "level": "WARNING", "propagate": False}},
 }
+
+# --- Notifications push (Firebase Cloud Messaging) : contenu JSON du compte de service Firebase.
+FIREBASE_SERVICE_ACCOUNT = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
+PUSH_SYNC = False  # True dans les tests : envoi immédiat au lieu d'un fil en arrière-plan

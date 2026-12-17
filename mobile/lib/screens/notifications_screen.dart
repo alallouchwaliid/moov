@@ -8,6 +8,16 @@ import '../widgets/common.dart';
 import 'bookings/booking_detail_screen.dart';
 import 'trips/manage_trip_screen.dart';
 
+/// Page à ouvrir pour une notification (liste in-app ou notification push touchée).
+Widget? notificationTarget(String kind, {int? tripId, int? bookingId}) {
+  if (kind == 'booking_request' || kind == 'booking_cancelled') {
+    return tripId != null ? ManageTripScreen(tripId: tripId) : null;
+  }
+  if (bookingId != null && kind != 'review_received') return BookingDetailScreen(bookingId: bookingId);
+  if (kind == 'review_request' && tripId != null) return ManageTripScreen(tripId: tripId);
+  return null;
+}
+
 /// Notifications in-app (demandes, acceptations, annulations, avis).
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -52,16 +62,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (!n.isRead) {
       MoovApi.markRead(n.id).then((_) => _load()).catchError((_) {});
     }
-    Widget? target;
-    if (n.kind == 'booking_request' || n.kind == 'booking_cancelled') {
-      if (n.tripId != null) target = ManageTripScreen(tripId: n.tripId!);
-    } else if (n.bookingId != null && n.kind != 'review_received') {
-      target = BookingDetailScreen(bookingId: n.bookingId!);
-    } else if (n.kind == 'review_request' && n.tripId != null) {
-      target = ManageTripScreen(tripId: n.tripId!);
-    }
+    final target = notificationTarget(n.kind, tripId: n.tripId, bookingId: n.bookingId);
     if (target != null && mounted) {
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => target!));
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => target));
     }
   }
 

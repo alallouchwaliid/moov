@@ -4,6 +4,8 @@
     <!-- Position de l'utilisateur sur la carte (bouton « Ma position »). -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- Notifications push (Android 13+ demande l'accord de l'utilisateur). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application android:usesCleartextTraffic="true"
         android:label="MOOV"
         android:name="${applicationName}"
@@ -31,6 +33,16 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Notifications push Firebase : canal « MOOV » (créé dans MainActivity), icône et couleur. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="moov" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/moov_blue" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

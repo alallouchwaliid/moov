@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../api/api_client.dart';
 import '../api/moov_api.dart';
 import '../models/models.dart';
+import '../services/push_service.dart';
 
 /// État de connexion partagé (Provider).
 class AuthProvider extends ChangeNotifier {
@@ -39,12 +40,14 @@ class AuthProvider extends ChangeNotifier {
     }
     _ready = true;
     notifyListeners();
+    if (_user != null) PushService.registerForUser();
   }
 
   Future<void> _applyAuthResponse(Map<String, dynamic> data) async {
     await api.saveTokens(access: data['access'] as String, refresh: data['refresh'] as String?);
     _user = User.fromJson(data['user'] as Map<String, dynamic>);
     notifyListeners();
+    PushService.registerForUser();
   }
 
   Future<void> login(String email, String password) async =>
@@ -58,6 +61,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    await PushService.unregister();
     final refresh = api.refreshToken;
     if (refresh != null) {
       try {

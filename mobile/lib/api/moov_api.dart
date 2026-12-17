@@ -201,5 +201,11 @@ class MoovApi {
 
   static Future<void> markRead(int id) => api.post('/notifications/$id/read/');
 
+  // --- Notifications push (téléphone)
+  static Future<void> registerDevice(String token, String platform) =>
+      api.post('/devices/', {'token': token, 'platform': platform});
+
+  static Future<void> removeDevice(String token) => api.post('/devices/remove/', {'token': token});
+
   static Future<void> markAllRead() => api.post('/notifications/read-all/');
 }

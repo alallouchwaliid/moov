@@ -5,7 +5,7 @@ from django.db import models
 class Notification(models.Model):
     """
     Notification « in-app ». L'app Flutter interroge /api/notifications/?is_read=false
-    et affiche des notifications locales (pas de push en V1, cf. cahier des charges).
+    et chaque notification est aussi envoyée en push sur les téléphones (Firebase, voir push.py).
     """
 
     class Kind(models.TextChoices):
@@ -33,3 +33,21 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"{self.recipient} · {self.title}"
+
+
+class Device(models.Model):
+    """Téléphone d'un membre, pour les notifications push (jeton Firebase Cloud Messaging)."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="devices")
+    token = models.CharField("jeton FCM", max_length=255, unique=True)
+    platform = models.CharField(max_length=10, default="android")
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_seen = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "téléphone"
+        verbose_name_plural = "téléphones"
+        ordering = ["-last_seen"]
+
+    def __str__(self):
+        return f"{self.user} · {self.platform}"
