@@ -279,3 +279,12 @@ EMAIL_LOGO_URL = os.environ.get("EMAIL_LOGO_URL", "")
 if RENDER_HOST and (not EMAIL_LOGO_URL or ".onrender.com/" in EMAIL_LOGO_URL):
     # Sur Render, le logo est servi par l'app web du service lui-même (adresse réelle, ex. moov-api-xxxx).
     EMAIL_LOGO_URL = f"https://{RENDER_HOST}/app/assets/assets/logo.jpeg"
+
+# --- Journaux : en production, les erreurs (avec leur trace) s'affichent dans les logs du serveur.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {"django": {"handlers": ["console"], "level": "WARNING", "propagate": False}},
+}
