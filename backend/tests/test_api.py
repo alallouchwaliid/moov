@@ -366,6 +366,74 @@ class BrevoBackendTests(BaseAPITest):
         self.assertIn("https://exemple.ma/logo.jpeg", payload["htmlContent"])
 
 
+class GmailRelayBackendTests(BaseAPITest):
+    """Les emails partent du compte Gmail de MOOV via le relais Apps Script, Brevo en secours."""
+
+    relay = dict(EMAIL_BACKEND="accounts.email_backends.GmailRelayEmailBackend",
+                 GMAIL_RELAY_URL="https://script.google.com/macros/s/test/exec", GMAIL_RELAY_SECRET="s3cret",
+                 DEFAULT_FROM_EMAIL="MOOV <moov@example.com>", EMAIL_LOGO_URL="https://exemple.ma/logo.jpeg")
+
+    @staticmethod
+    def _response(body, status=200):
+        class FakeResponse:
+            def __init__(self):
+                self.status = status
+
+            def read(self):
+                return body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        return FakeResponse()
+
+    def _send(self):
+        from accounts.emails import send_code_email
+
+        send_code_email(to="sara@um6p.ma", subject="123456 est ton code", first_name="Sara",
+                        title="Titre", intro="Intro", code="123456")
+
+    def test_code_email_goes_through_gmail_relay(self):
+        import json
+        from unittest import mock
+
+        with override_settings(**self.relay, BREVO_API_KEY=""), mock.patch(
+            "urllib.request.urlopen", return_value=self._response(b'{"ok": true, "remaining": 99}')
+        ) as urlopen:
+            self._send()
+        self.assertEqual(urlopen.call_count, 1)
+        request = urlopen.call_args[0][0]
+        payload = json.loads(request.data)
+        self.assertEqual(request.full_url, "https://script.google.com/macros/s/test/exec")
+        self.assertEqual(payload["secret"], "s3cret")
+        self.assertEqual(payload["to"], "sara@um6p.ma")
+        self.assertEqual(payload["name"], "MOOV")
+        self.assertIn("123456", payload["html"])
+        self.assertIn("https://exemple.ma/logo.jpeg", payload["html"])
+
+    def test_falls_back_to_brevo_when_relay_fails(self):
+        from unittest import mock
+
+        responses = [self._response(b'{"ok": false, "error": "quota"}'), self._response(b"", status=201)]
+        with override_settings(**self.relay, BREVO_API_KEY="test-key"), mock.patch(
+            "urllib.request.urlopen", side_effect=responses
+        ) as urlopen:
+            self._send()
+        self.assertEqual(urlopen.call_count, 2)
+        self.assertEqual(urlopen.call_args_list[1][0][0].full_url, "https://api.brevo.com/v3/smtp/email")
+
+    def test_relay_failure_without_brevo_is_reported(self):
+        from unittest import mock
+
+        with override_settings(**self.relay, BREVO_API_KEY=""), mock.patch(
+            "urllib.request.urlopen", return_value=self._response(b'{"ok": false, "error": "forbidden"}')
+        ), self.assertRaises(RuntimeError):
+            self._send()
+
+
 class SupabaseStorageNameTests(BaseAPITest):
     """Supabase refuse les clés avec accents : les noms de fichiers sont ramenés en ASCII."""
 

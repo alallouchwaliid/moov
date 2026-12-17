@@ -49,3 +49,44 @@ class BrevoEmailBackend(BaseEmailBackend):
         with urllib.request.urlopen(request, timeout=20) as response:
             if response.status >= 300:
                 raise RuntimeError(f"Brevo a répondu {response.status}")
+
+
+class GmailRelayEmailBackend(BrevoEmailBackend):
+    """Envoi par le compte Gmail de MOOV via un relais Google Apps Script (HTTPS).
+
+    Gmail livre vite et en boîte de réception, comme l'ancien SMTP de PythonAnywhere.
+    Si le relais échoue (quota du jour atteint, panne…), l'email part par Brevo si une clé existe.
+    """
+
+    def _send(self, message):
+        try:
+            self._send_gmail(message)
+        except Exception:
+            if not settings.BREVO_API_KEY:
+                raise
+            logger.warning("Relais Gmail indisponible pour %s : envoi par Brevo", message.to, exc_info=True)
+            super()._send(message)
+
+    def _send_gmail(self, message):
+        name, _ = parseaddr(message.from_email or settings.DEFAULT_FROM_EMAIL)
+        payload = {
+            "secret": settings.GMAIL_RELAY_SECRET,
+            "to": ",".join(message.to),
+            "subject": message.subject,
+            "text": message.body,
+            "name": name or "MOOV",
+        }
+        for content, mimetype in getattr(message, "alternatives", []):
+            if mimetype == "text/html":
+                payload["html"] = content
+        request = urllib.request.Request(
+            settings.GMAIL_RELAY_URL,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"content-type": "application/json"},
+            method="POST",
+        )
+        # Google répond par une redirection vers le résultat : urllib la suit automatiquement.
+        with urllib.request.urlopen(request, timeout=20) as response:
+            result = json.loads(response.read().decode("utf-8") or "{}")
+        if not result.get("ok"):
+            raise RuntimeError(f"Relais Gmail : {result.get('error', 'réponse inattendue')}")
