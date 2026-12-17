@@ -24,7 +24,7 @@ from .serializers import (
     MoovTokenObtainPairSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
-    PublicUserSerializer,
+    PublicProfileSerializer,
     RegisterSerializer,
     VehicleSerializer,
 )
@@ -195,10 +195,13 @@ class PasswordResetConfirmView(APIView):
 
 
 class PublicUserView(generics.RetrieveAPIView):
-    """Profil public d'un membre."""
+    """Profil public d'un membre : photo, bio, école, note, statistiques, véhicule (sans plaque).
 
-    serializer_class = PublicUserSerializer
-    queryset = User.objects.filter(is_active=True)
+    Ses trajets à venir : `GET /api/trips/?driver=<id>` ; ses avis : `GET /api/reviews/?user=<id>`.
+    """
+
+    serializer_class = PublicProfileSerializer
+    queryset = User.objects.filter(is_active=True).prefetch_related("vehicles")
 
 
 class VehicleViewSet(viewsets.ModelViewSet):

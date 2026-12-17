@@ -81,8 +81,33 @@ def community_badges(user) -> list:
     return CommunityBadgeSerializer([m.community for m in memberships], many=True).data
 
 
+def user_trip_stats(user) -> dict:
+    """Trajets terminés comme conducteur et comme passager."""
+    from bookings.models import Booking
+    from trips.models import Trip
+
+    return {
+        "trips_as_driver": user.trips.filter(status=Trip.Status.COMPLETED).count(),
+        "trips_as_passenger": user.bookings.filter(
+            status=Booking.Status.ACCEPTED, trip__status=Trip.Status.COMPLETED
+        ).count(),
+    }
+
+
+class PublicVehicleSerializer(serializers.ModelSerializer):
+    """Véhicule vu par les autres membres : sans l'immatriculation."""
+
+    class Meta:
+        model = Vehicle
+        fields = ["id", "brand", "model", "color", "seats"]
+        read_only_fields = fields
+
+
 class PublicUserSerializer(serializers.ModelSerializer):
-    """Profil visible par les autres membres (carte conducteur, avis…)."""
+    """Profil visible par les autres membres (carte conducteur, profil public, avis…).
+
+    Jamais d'email, de téléphone ni de carte étudiant ici.
+    """
 
     full_name = serializers.CharField(source="get_full_name", read_only=True)
     rating = serializers.SerializerMethodField()
@@ -101,6 +126,20 @@ class PublicUserSerializer(serializers.ModelSerializer):
 
     def get_communities(self, obj) -> list:
         return community_badges(obj)
+
+
+class PublicProfileSerializer(PublicUserSerializer):
+    """Page « Profil public » : en plus, statistiques de trajets et véhicule."""
+
+    stats = serializers.SerializerMethodField()
+    vehicles = PublicVehicleSerializer(many=True, read_only=True)
+
+    class Meta(PublicUserSerializer.Meta):
+        fields = PublicUserSerializer.Meta.fields + ["stats", "vehicles"]
+        read_only_fields = fields
+
+    def get_stats(self, obj) -> dict:
+        return user_trip_stats(obj)
 
 
 class MeSerializer(serializers.ModelSerializer):
@@ -128,15 +167,7 @@ class MeSerializer(serializers.ModelSerializer):
         return community_badges(obj)
 
     def get_stats(self, obj) -> dict:
-        from bookings.models import Booking
-        from trips.models import Trip
-
-        return {
-            "trips_as_driver": obj.trips.filter(status=Trip.Status.COMPLETED).count(),
-            "trips_as_passenger": obj.bookings.filter(
-                status=Booking.Status.ACCEPTED, trip__status=Trip.Status.COMPLETED
-            ).count(),
-        }
+        return user_trip_stats(obj)
 
 
 class ChangePasswordSerializer(serializers.Serializer):

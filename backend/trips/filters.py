@@ -15,6 +15,7 @@ class TripFilter(django_filters.FilterSet):
     verified_only = django_filters.BooleanFilter(field_name="driver__is_verified")
     community = django_filters.NumberFilter(field_name="community_id", label="Communauté (école)")
     university = django_filters.NumberFilter(field_name="community__university_id", label="Université")
+    driver = django_filters.NumberFilter(field_name="driver_id", label="Conducteur (profil public)")
     smoking_allowed = django_filters.BooleanFilter()
     pets_allowed = django_filters.BooleanFilter()
 

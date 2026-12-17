@@ -6,6 +6,7 @@ import '../../theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/common.dart';
 import '../bookings/booking_detail_screen.dart';
+import '../profile/public_profile_screen.dart';
 import '../reviews/review_form_screen.dart';
 
 /// Gestion d'un trajet par son conducteur : demandes, annulation, fin du trajet, avis.
@@ -129,6 +130,7 @@ class _ManageTripScreenState extends State<ManageTripScreen> {
           for (final b in others)
             ListTile(
               contentPadding: EdgeInsets.zero,
+              onTap: () => _openProfile(b.passenger),
               leading: UserAvatar(b.passenger, size: 36),
               title: Text(b.passenger.fullName),
               subtitle: Text(plural(b.seats, 'place')),
@@ -162,22 +164,35 @@ class _ManageTripScreenState extends State<ManageTripScreen> {
     );
   }
 
-  Widget _requestCard(Booking b, Trip t) {
-    final busy = _busy.contains(b.id);
-    return MoovCard(
-      highlight: true,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
+  void _openProfile(User u) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => PublicProfileScreen(user: u)));
+
+  /// Photo + nom du passager, cliquable : ouvre son profil public (avis, statistiques…).
+  Widget _passengerHeader(Booking b, String subtitle, {Widget? trailing}) => InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _openProfile(b.passenger),
+        child: Row(children: [
           UserAvatar(b.passenger),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(b.passenger.fullName, style: const TextStyle(fontWeight: FontWeight.w700)),
-              Text(ratingText(b.passenger), style: Theme.of(context).textTheme.bodySmall),
+              Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+              const Text('Voir le profil',
+                  style: TextStyle(color: MoovColors.blue, fontWeight: FontWeight.w600, fontSize: 13)),
             ]),
           ),
-          Text(plural(b.seats, 'place'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          if (trailing != null) trailing,
         ]),
+      );
+
+  Widget _requestCard(Booking b, Trip t) {
+    final busy = _busy.contains(b.id);
+    return MoovCard(
+      highlight: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _passengerHeader(b, ratingText(b.passenger),
+            trailing: Text(plural(b.seats, 'place'), style: const TextStyle(fontWeight: FontWeight.w700))),
         if (b.message.isNotEmpty) ...[
           const SizedBox(height: 10),
           Text('« ${b.message} »', style: const TextStyle(color: MoovColors.muted)),
@@ -215,23 +230,18 @@ class _ManageTripScreenState extends State<ManageTripScreen> {
   Widget _passengerCard(Booking b, Trip t) {
     return MoovCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          UserAvatar(b.passenger),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(b.passenger.fullName, style: const TextStyle(fontWeight: FontWeight.w700)),
-              Text('${plural(b.seats, 'place')} · ${b.reference}', style: Theme.of(context).textTheme.bodySmall),
-            ]),
-          ),
-          if (t.isCompleted)
-            TextButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => ReviewFormScreen(tripId: t.id, tripLabel: t.route, target: b.passenger),
-              )),
-              child: const Text('Évaluer'),
-            ),
-        ]),
+        _passengerHeader(
+          b,
+          '${plural(b.seats, 'place')} · ${b.reference}',
+          trailing: t.isCompleted
+              ? TextButton(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => ReviewFormScreen(tripId: t.id, tripLabel: t.route, target: b.passenger),
+                  )),
+                  child: const Text('Évaluer'),
+                )
+              : null,
+        ),
         if (b.contact != null && t.isPublished) ...[
           const SizedBox(height: 10),
           ContactCard(contact: b.contact!),

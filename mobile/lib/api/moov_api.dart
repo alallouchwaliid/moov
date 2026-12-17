@@ -102,6 +102,10 @@ class MoovApi {
 
   static Future<Trip> trip(int id) async => Trip.fromJson(await api.get('/trips/$id/') as Map<String, dynamic>);
 
+  /// Trajets à venir d'un conducteur (visibles par moi : même école).
+  static Future<List<Trip>> driverTrips(int driverId) async =>
+      Paged.fromJson(await api.get('/trips/', query: {'driver': driverId}), Trip.fromJson).results;
+
   static Future<Trip> publishTrip(Map<String, dynamic> data) async =>
       Trip.fromJson(await api.post('/trips/', data) as Map<String, dynamic>);
 

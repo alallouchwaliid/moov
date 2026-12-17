@@ -366,6 +366,41 @@ class BrevoBackendTests(BaseAPITest):
         self.assertIn("https://exemple.ma/logo.jpeg", payload["htmlContent"])
 
 
+class PublicProfileTests(BaseAPITest):
+    """Profil public : visible des autres membres, sans données privées."""
+
+    def setUp(self):
+        self.driver = self.register("karim@um6p.ma", first="Karim")
+        self.auth(self.driver)
+        self.client.post("/api/me/vehicles/", {"brand": "Dacia", "model": "Logan", "color": "Gris",
+                                               "plate_number": "12345-A-6", "seats": 3}, format="json")
+        res = self.make_trip()
+        self.assertEqual(res.status_code, 201, res.data)
+        self.trip_id = res.data["id"]
+        self.passenger = self.register("sara@um6p.ma", first="Sara")
+        self.auth(self.passenger)
+
+    def test_profile_shows_stats_and_vehicle_without_private_data(self):
+        res = self.client.get(f"/api/users/{self.driver['user']['id']}/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["first_name"], "Karim")
+        self.assertEqual(res.data["stats"], {"trips_as_driver": 0, "trips_as_passenger": 0})
+        self.assertEqual(res.data["vehicles"][0]["brand"], "Dacia")
+        for private in ("email", "phone", "plate_number"):
+            self.assertNotIn(private, res.data)
+            self.assertNotIn(private, res.data["vehicles"][0])
+
+    def test_upcoming_trips_of_a_driver(self):
+        res = self.client.get(f"/api/trips/?driver={self.driver['user']['id']}")
+        self.assertEqual([t["id"] for t in res.data["results"]], [self.trip_id])
+        res = self.client.get(f"/api/trips/?driver={self.passenger['user']['id']}")
+        self.assertEqual(res.data["results"], [])
+
+    def test_profile_requires_login(self):
+        self.client.credentials()
+        self.assertEqual(self.client.get(f"/api/users/{self.driver['user']['id']}/").status_code, 401)
+
+
 class EmailRelayBackendTests(BaseAPITest):
     """Render envoie les emails au relais PythonAnywhere (SMTP Gmail), Brevo en secours."""
 

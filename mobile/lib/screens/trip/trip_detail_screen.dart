@@ -11,6 +11,7 @@ import '../bookings/booking_confirmation_screen.dart';
 import '../bookings/booking_detail_screen.dart';
 import '../main_shell.dart';
 import '../map/map_picker_screen.dart';
+import '../profile/public_profile_screen.dart';
 import '../profile/reviews_screen.dart';
 import '../trips/manage_trip_screen.dart';
 
@@ -123,7 +124,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
         ],
         const Divider(),
         InkWell(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReviewsScreen(user: t.driver))),
+          onTap: () =>
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => PublicProfileScreen(user: t.driver))),
           child: Row(children: [
             UserAvatar(t.driver, size: 52),
             const SizedBox(width: 12),
@@ -132,6 +134,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 Text(t.driver.fullName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
                 const SizedBox(height: 3),
                 Text(ratingText(t.driver), style: muted),
+                const Text('Voir le profil',
+                    style: TextStyle(color: MoovColors.blue, fontWeight: FontWeight.w600, fontSize: 13)),
               ]),
             ),
             const Icon(Icons.chevron_right, color: MoovColors.muted),

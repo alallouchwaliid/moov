@@ -6,6 +6,7 @@ import '../../models/models.dart';
 import '../../theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/common.dart';
+import '../profile/public_profile_screen.dart';
 import '../reviews/review_form_screen.dart';
 import '../trip/trip_detail_screen.dart';
 
@@ -110,16 +111,24 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
         const Divider(),
         Text('Conducteur', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 12),
-        Row(children: [
-          UserAvatar(t.driver),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t.driver.fullName, style: const TextStyle(fontWeight: FontWeight.w700)),
-              Text(ratingText(t.driver), style: muted),
-            ]),
-          ),
-        ]),
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () =>
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => PublicProfileScreen(user: t.driver))),
+          child: Row(children: [
+            UserAvatar(t.driver),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t.driver.fullName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(ratingText(t.driver), style: muted),
+                const Text('Voir le profil',
+                    style: TextStyle(color: MoovColors.blue, fontWeight: FontWeight.w600, fontSize: 13)),
+              ]),
+            ),
+            const Icon(Icons.chevron_right, color: MoovColors.muted),
+          ]),
+        ),
         const SizedBox(height: 14),
         if (b.contact != null)
           ContactCard(contact: b.contact!)
