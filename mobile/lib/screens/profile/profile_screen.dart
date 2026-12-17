@@ -13,6 +13,7 @@ import '../communities/communities_screen.dart';
 import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
 import 'reviews_screen.dart';
+import 'support_screen.dart';
 import 'vehicles_screen.dart';
 
 /// « Mon profil » : identité, statistiques, confiance, réglages.
@@ -164,6 +165,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             menuRow(Icons.star_outline, 'Avis reçus', () => push(ReviewsScreen(user: u))),
             menuRow(Icons.notifications_none, 'Notifications', () => push(const NotificationsScreen())),
             menuRow(Icons.lock_outline, 'Changer le mot de passe', () => push(const ChangePasswordScreen())),
+            menuRow(Icons.support_agent, 'Aide et réclamations', () => push(const SupportScreen())),
             const Divider(),
             menuRow(Icons.logout, 'Se déconnecter', _logout, color: MoovColors.red),
           ],

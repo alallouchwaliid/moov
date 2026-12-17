@@ -7,6 +7,7 @@ import '../../models/models.dart';
 import '../../theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/common.dart';
+import '../../widgets/report_sheet.dart';
 import '../bookings/booking_confirmation_screen.dart';
 import '../bookings/booking_detail_screen.dart';
 import '../main_shell.dart';
@@ -77,7 +78,18 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
   Widget build(BuildContext context) {
     final trip = _trip;
     return Scaffold(
-      appBar: AppBar(title: const Text('Détail du trajet')),
+      appBar: AppBar(title: const Text('Détail du trajet'), actions: [
+        if (trip != null && !trip.isDriver)
+          PopupMenuButton<String>(
+            tooltip: 'Plus',
+            onSelected: (_) => showReportSheet(context, kind: 'trip', title: 'Signaler ce trajet', tripId: trip.id),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'report', child: ListTile(
+                  leading: Icon(Icons.flag_outlined, color: MoovColors.red), title: Text('Signaler ce trajet'),
+                  contentPadding: EdgeInsets.zero)),
+            ],
+          ),
+      ]),
       body: trip == null
           ? (_error != null ? ErrorView(message: _error!, onRetry: _load) : const Loading())
           : RefreshIndicator(onRefresh: _load, child: _content(trip)),

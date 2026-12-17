@@ -9,6 +9,7 @@ import 'home/home_screen.dart';
 import 'profile/profile_screen.dart';
 import 'publish/publish_screen.dart';
 import 'trips/my_trips_screen.dart';
+import 'staff/staff_home_screen.dart';
 
 /// Navigation principale : Recherche · Publier · Trajets · Profil.
 class MainShell extends StatefulWidget {
@@ -29,10 +30,12 @@ class MainShell extends StatefulWidget {
 class MainShellState extends State<MainShell> {
   late int _index = widget.initialTab;
   final _tripsKey = GlobalKey<MyTripsScreenState>();
+  final _staffKey = GlobalKey<StaffHomeScreenState>();
 
   void setTab(int index) {
     setState(() => _index = index);
     if (index == 2) _tripsKey.currentState?.reload();
+    if (index == 4) _staffKey.currentState?.reload();
   }
 
   @override
@@ -41,7 +44,8 @@ class MainShellState extends State<MainShell> {
     final loggedIn = auth.isLoggedIn;
     // MOOV est réservé aux étudiants vérifiés : sans compte, connexion ; sans école, on la rejoint d'abord.
     if (!loggedIn) return const LoginScreen();
-    if (!auth.hasSchool) return const SchoolGateScreen();
+    // L'équipe MOOV accède à l'app (onglet Équipe) même sans être membre d'une école.
+    if (!auth.hasSchool && !(auth.user?.isStaff ?? false)) return const SchoolGateScreen();
     final pages = <Widget>[
       const HomeScreen(),
       loggedIn
@@ -55,18 +59,26 @@ class MainShellState extends State<MainShell> {
       loggedIn
           ? const ProfileScreen()
           : const LoginRequired(icon: Icons.person_outline, message: 'Connectez-vous pour accéder à votre profil.'),
+      // Onglet réservé à l'équipe MOOV (comptes is_staff).
+      if (auth.user?.isStaff ?? false) StaffHomeScreen(key: _staffKey),
     ];
+    final index = _index < pages.length ? _index : 0;
 
     return Scaffold(
-      body: IndexedStack(index: _index, children: pages),
+      body: IndexedStack(index: index, children: pages),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
+        selectedIndex: index,
         onDestinationSelected: setTab,
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.search), label: 'Recherche'),
-          NavigationDestination(icon: Icon(Icons.add_circle_outline), selectedIcon: Icon(Icons.add_circle), label: 'Publier'),
-          NavigationDestination(icon: Icon(Icons.event_note_outlined), selectedIcon: Icon(Icons.event_note), label: 'Trajets'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profil'),
+        destinations: [
+          const NavigationDestination(icon: Icon(Icons.search), label: 'Recherche'),
+          const NavigationDestination(icon: Icon(Icons.add_circle_outline), selectedIcon: Icon(Icons.add_circle), label: 'Publier'),
+          const NavigationDestination(icon: Icon(Icons.event_note_outlined), selectedIcon: Icon(Icons.event_note), label: 'Trajets'),
+          const NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profil'),
+          if (auth.user?.isStaff ?? false)
+            const NavigationDestination(
+                icon: Icon(Icons.admin_panel_settings_outlined),
+                selectedIcon: Icon(Icons.admin_panel_settings),
+                label: 'Équipe'),
         ],
       ),
     );

@@ -6,10 +6,12 @@ import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import 'bookings/booking_detail_screen.dart';
+import 'profile/support_screen.dart';
 import 'trips/manage_trip_screen.dart';
 
 /// Page à ouvrir pour une notification (liste in-app ou notification push touchée).
 Widget? notificationTarget(String kind, {int? tripId, int? bookingId}) {
+  if (kind == 'support_update') return const SupportScreen();
   if (kind == 'booking_request' || kind == 'booking_cancelled') {
     return tripId != null ? ManageTripScreen(tripId: tripId) : null;
   }
@@ -40,6 +42,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     'review_received': Icons.star,
     'community_verified': Icons.school,
     'community_rejected': Icons.school_outlined,
+    'support_update': Icons.support_agent,
   };
 
   @override

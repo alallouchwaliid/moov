@@ -2,6 +2,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../models/models.dart';
+import '../models/support_models.dart';
 import '../utils/geo.dart';
 import 'api_client.dart';
 
@@ -220,4 +221,63 @@ class MoovApi {
   static Future<void> removeDevice(String token) => api.post('/devices/remove/', {'token': token});
 
   static Future<void> markAllRead() => api.post('/notifications/read-all/');
+
+  // --- Réclamations (signaler un utilisateur, un trajet, contacter le support)
+  static Future<Complaint> sendComplaint({required String kind, required String category, required String message,
+          int? targetUserId, int? tripId}) async =>
+      Complaint.fromJson(await api.post('/complaints/', {
+        'kind': kind,
+        'category': category,
+        'message': message,
+        if (targetUserId != null) 'target_user_id': targetUserId,
+        if (tripId != null) 'trip_id': tripId,
+      }) as Map<String, dynamic>);
+
+  static Future<List<Complaint>> myComplaints() async =>
+      Paged.fromJson(await api.get('/complaints/'), Complaint.fromJson).results;
+
+  // --- Espace équipe (comptes is_staff)
+  static Future<Map<String, dynamic>> staffDashboard() async =>
+      await api.get('/staff/dashboard/') as Map<String, dynamic>;
+
+  static Future<List<StaffCard>> staffCards({String status = 'pending'}) async =>
+      Paged.fromJson(await api.get('/staff/cards/', query: {'status': status}), StaffCard.fromJson).results;
+
+  static Future<StaffCard> staffCardDecision(int id, bool approve, {String reason = ''}) async =>
+      StaffCard.fromJson(await api.post('/staff/cards/$id/${approve ? 'approve' : 'reject'}/',
+          approve ? null : {'reason': reason}) as Map<String, dynamic>);
+
+  static Future<List<Complaint>> staffComplaints({String status = 'active', int? targetId}) async =>
+      Paged.fromJson(
+              await api.get('/staff/complaints/', query: {'status': status, if (targetId != null) 'target': targetId}),
+              Complaint.fromJson)
+          .results;
+
+  static Future<Complaint> staffUpdateComplaint(int id, {required String status, required String reply}) async =>
+      Complaint.fromJson(
+          await api.patch('/staff/complaints/$id/', {'status': status, 'staff_reply': reply}) as Map<String, dynamic>);
+
+  static Future<List<SosItem>> staffSos({bool? handled}) async => Paged.fromJson(
+          await api.get('/staff/sos/', query: {if (handled != null) 'handled': '$handled'}), SosItem.fromJson)
+      .results;
+
+  static Future<SosItem> staffUpdateSos(int id, {required bool handled, required String note}) async =>
+      SosItem.fromJson(await api.patch('/staff/sos/$id/', {'handled': handled, 'note': note}) as Map<String, dynamic>);
+
+  static Future<List<StaffUser>> staffUsers({String search = '', bool? blocked}) async => Paged.fromJson(
+          await api.get('/staff/users/', query: {if (search.isNotEmpty) 'search': search, if (blocked != null) 'blocked': '$blocked'}),
+          StaffUser.fromJson)
+      .results;
+
+  static Future<StaffUser> staffUser(int id) async =>
+      StaffUser.fromJson(await api.get('/staff/users/$id/') as Map<String, dynamic>);
+
+  static Future<StaffUser> staffBlockUser(int id, bool block) async =>
+      StaffUser.fromJson(await api.post('/staff/users/$id/${block ? 'block' : 'unblock'}/') as Map<String, dynamic>);
+
+  static Future<List<StaffReview>> staffReviews() async =>
+      Paged.fromJson(await api.get('/staff/reviews/'), StaffReview.fromJson).results;
+
+  static Future<StaffReview> staffReviewDecision(int id, bool hide) async =>
+      StaffReview.fromJson(await api.post('/staff/reviews/$id/${hide ? 'hide' : 'restore'}/') as Map<String, dynamic>);
 }

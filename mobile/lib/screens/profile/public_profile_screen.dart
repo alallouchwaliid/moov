@@ -7,6 +7,7 @@ import '../../state/auth_provider.dart';
 import '../../theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/common.dart';
+import '../../widgets/report_sheet.dart';
 import '../trip/trip_detail_screen.dart';
 import 'reviews_screen.dart';
 
@@ -70,7 +71,19 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     const gap = SizedBox(height: 20);
 
     return Scaffold(
-      appBar: AppBar(title: Text(isMe ? 'Mon profil public' : 'Profil de ${u.firstName}')),
+      appBar: AppBar(title: Text(isMe ? 'Mon profil public' : 'Profil de ${u.firstName}'), actions: [
+        if (!isMe)
+          PopupMenuButton<String>(
+            tooltip: 'Plus',
+            onSelected: (_) => showReportSheet(context,
+                kind: 'user', title: 'Signaler ${u.firstName}', targetUserId: u.id),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'report', child: ListTile(
+                  leading: Icon(Icons.flag_outlined, color: MoovColors.red), title: Text('Signaler ce membre'),
+                  contentPadding: EdgeInsets.zero)),
+            ],
+          ),
+      ]),
       body: _error != null
           ? ErrorView(message: _error!, onRetry: _load)
           : RefreshIndicator(

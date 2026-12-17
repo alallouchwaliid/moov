@@ -57,6 +57,8 @@ class User {
     this.tripsAsPassenger = 0,
     this.vehicles = const [],
     this.communities = const [],
+    this.isStaff = false,
+    this.isActive = true,
   });
 
   final int id;
@@ -77,6 +79,10 @@ class User {
   final int tripsAsPassenger;
   final List<Vehicle> vehicles;
   final List<CommunityBadge> communities;
+
+  /// Compte de l'équipe MOOV : accès à l'onglet « Équipe ».
+  final bool isStaff;
+  final bool isActive;
 
   String get fullName => '$firstName $lastName'.trim();
   String get initials =>
@@ -109,6 +115,8 @@ class User {
       communities: (j['communities'] as List<dynamic>? ?? [])
           .map((c) => CommunityBadge.fromJson(c as Map<String, dynamic>))
           .toList(),
+      isStaff: j['is_staff'] as bool? ?? false,
+      isActive: j['is_active'] as bool? ?? true,
     );
   }
 }
