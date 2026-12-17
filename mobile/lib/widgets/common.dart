@@ -342,7 +342,7 @@ class TripTimeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget stop(String time, String city, String place, bool start) => Row(
+    Widget stop(String time, String city, String place, bool start, {String? day}) => Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(width: 52, child: Text(time, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
@@ -356,6 +356,9 @@ class TripTimeline extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(city, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                  if (day != null)
+                    Text('Arrivée le $day',
+                        style: const TextStyle(color: MoovColors.blue, fontSize: 13, fontWeight: FontWeight.w600)),
                   if (place.isNotEmpty) Text(place, style: const TextStyle(color: MoovColors.muted, fontSize: 14)),
                 ],
               ),
@@ -373,7 +376,8 @@ class TripTimeline extends StatelessWidget {
             Text(formatDuration(trip.departureTime, trip.arrivalTime!),
                 style: const TextStyle(color: MoovColors.muted, fontSize: 13)),
         ]),
-        stop(trip.arrivalTime != null ? formatTime(trip.arrivalTime!) : '--:--', trip.arrivalCity, trip.arrivalPlace, false),
+        stop(trip.arrivalTime != null ? formatTime(trip.arrivalTime!) : '--:--', trip.arrivalCity, trip.arrivalPlace, false,
+            day: arrivalDayLabel(trip.departureTime, trip.arrivalTime)),
       ],
     );
   }
@@ -442,6 +446,8 @@ class TripCard extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Text(t.arrivalTime != null ? formatTime(t.arrivalTime!) : '--:--',
                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+                  if (arrivalDayLabel(t.departureTime, t.arrivalTime) case final day?)
+                    Text(day, style: const TextStyle(color: MoovColors.blue, fontSize: 12, fontWeight: FontWeight.w600)),
                   Text(t.arrivalPlace.isNotEmpty ? t.arrivalPlace : t.arrivalCity,
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
                 ]),

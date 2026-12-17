@@ -34,6 +34,7 @@ class _PublishScreenState extends State<PublishScreen> {
   DateTime? _date;
   TimeOfDay? _time;
   TimeOfDay? _arrival;
+  DateTime? _arrivalDate; // choisi par le conducteur ; sinon déduit (le lendemain si l'heure est avant le départ)
   int _price = 50;
   int _seats = 3;
   int? _vehicleId;
@@ -62,6 +63,7 @@ class _PublishScreenState extends State<PublishScreen> {
       _date = null;
       _time = null;
       _arrival = null;
+      _arrivalDate = null;
       _price = 50;
       _seats = 3;
       _smoking = false;
@@ -74,6 +76,32 @@ class _PublishScreenState extends State<PublishScreen> {
 
   DateTime _combine(DateTime d, TimeOfDay t) => DateTime(d.year, d.month, d.day, t.hour, t.minute);
 
+  /// Date et heure d'arrivée estimée. Sans jour choisi : même jour que le départ,
+  /// ou le lendemain si l'heure d'arrivée tombe avant (ex. départ 23:00, arrivée 01:00).
+  DateTime? get _arrivalDateTime {
+    if (_arrival == null || _date == null) return null;
+    final arrival = _combine(_arrivalDate ?? _date!, _arrival!);
+    if (_arrivalDate == null && _time != null && !arrival.isAfter(_combine(_date!, _time!))) {
+      return arrival.add(const Duration(days: 1));
+    }
+    return arrival;
+  }
+
+  Future<void> _pickArrivalDate() async {
+    if (_date == null) {
+      showSnack(context, "Choisissez d'abord la date de départ.", error: true);
+      return;
+    }
+    final d = await showDatePicker(
+      context: context,
+      helpText: "Jour d'arrivée",
+      initialDate: _arrivalDateTime ?? _date!,
+      firstDate: _date!,
+      lastDate: _date!.add(const Duration(days: 3)),
+    );
+    if (d != null) setState(() => _arrivalDate = d);
+  }
+
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final d = await showDatePicker(
@@ -82,7 +110,12 @@ class _PublishScreenState extends State<PublishScreen> {
       firstDate: DateTime(now.year, now.month, now.day),
       lastDate: now.add(const Duration(days: 180)),
     );
-    if (d != null) setState(() => _date = d);
+    if (d != null) {
+      setState(() {
+        _date = d;
+        _arrivalDate = null; // le jour d'arrivée se recalcule à partir du nouveau départ
+      });
+    }
   }
 
   Future<void> _pickTime({bool arrival = false}) async {
@@ -112,10 +145,10 @@ class _PublishScreenState extends State<PublishScreen> {
       showSnack(context, "L'heure de départ est déjà passée.", error: true);
       return;
     }
-    DateTime? arrival;
-    if (_arrival != null) {
-      arrival = _combine(_date!, _arrival!);
-      if (!arrival.isAfter(departure)) arrival = arrival.add(const Duration(days: 1)); // arrivée le lendemain
+    final arrival = _arrivalDateTime;
+    if (arrival != null && !arrival.isAfter(departure)) {
+      showSnack(context, "L'arrivée doit être après le départ.", error: true);
+      return;
     }
 
     setState(() => _loading = true);
@@ -193,8 +226,23 @@ class _PublishScreenState extends State<PublishScreen> {
               ),
             ]),
             gap,
-            _pickerField("Arrivée estimée (facultatif)", Icons.flag_outlined, _arrival?.format(context) ?? 'Heure',
-                () => _pickTime(arrival: true)),
+            Row(children: [
+              Expanded(
+                child: _pickerField("Jour d'arrivée", Icons.event_outlined,
+                    _arrivalDateTime == null ? 'Auto' : formatDayShort(_arrivalDateTime!), _pickArrivalDate),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _pickerField('Arrivée (facultatif)', Icons.flag_outlined, _arrival?.format(context) ?? 'Heure',
+                    () => _pickTime(arrival: true)),
+              ),
+            ]),
+            if (_date != null && _arrivalDateTime != null && !isSameDay(_date!, _arrivalDateTime!))
+              Padding(
+                padding: const EdgeInsets.only(top: 6, left: 4),
+                child: Text('Arrivée le ${formatDayShort(_arrivalDateTime!)} à ${formatTime(_arrivalDateTime!)}',
+                    style: const TextStyle(color: MoovColors.blue, fontWeight: FontWeight.w600)),
+              ),
             const SizedBox(height: 20),
             MoovCard(
               soft: true,
