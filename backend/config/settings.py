@@ -254,11 +254,13 @@ SPECTACULAR_SETTINGS = {
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
 # Render (offre gratuite) bloque le SMTP : on envoie alors par l'API HTTPS de Brevo.
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
-# Mieux : le relais Gmail (Google Apps Script) envoie depuis le compte Gmail de MOOV, Brevo en secours.
-GMAIL_RELAY_URL = os.environ.get("GMAIL_RELAY_URL", "").strip()
-GMAIL_RELAY_SECRET = os.environ.get("GMAIL_RELAY_SECRET", "").strip()
-if GMAIL_RELAY_URL and GMAIL_RELAY_SECRET:
-    EMAIL_BACKEND = "accounts.email_backends.GmailRelayEmailBackend"
+# Mieux : le relais PythonAnywhere expédie avec le SMTP Gmail de MOOV (rapide), Brevo en secours.
+# EMAIL_RELAY_SECRET seul (sur PythonAnywhere) active l'adresse /relay/send-email/ ;
+# EMAIL_RELAY_URL + EMAIL_RELAY_SECRET (sur Render) font passer les emails par ce relais.
+EMAIL_RELAY_URL = os.environ.get("EMAIL_RELAY_URL", "").strip()
+EMAIL_RELAY_SECRET = os.environ.get("EMAIL_RELAY_SECRET", "").strip()
+if EMAIL_RELAY_URL and EMAIL_RELAY_SECRET:
+    EMAIL_BACKEND = "accounts.email_backends.EmailRelayBackend"
     EMAIL_HOST_USER = os.environ.get("EMAIL_SENDER", "")
 elif BREVO_API_KEY:
     EMAIL_BACKEND = "accounts.email_backends.BrevoEmailBackend"
@@ -275,7 +277,7 @@ else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
     EMAIL_HOST_USER = ""
 # Vrai seulement si un serveur SMTP réel est configuré (sinon les emails restent dans la console).
-EMAIL_CONFIGURED = bool((EMAIL_HOST or BREVO_API_KEY or GMAIL_RELAY_URL) and EMAIL_HOST_USER)
+EMAIL_CONFIGURED = bool((EMAIL_HOST or BREVO_API_KEY or EMAIL_RELAY_URL) and EMAIL_HOST_USER)
 # Gmail refuse / remplace un expéditeur différent du compte : on utilise le compte par défaut.
 DEFAULT_FROM_EMAIL = os.environ.get(
     "DEFAULT_FROM_EMAIL", f"MOOV <{EMAIL_HOST_USER}>" if EMAIL_HOST_USER else "MOOV <no-reply@moov.ma>"

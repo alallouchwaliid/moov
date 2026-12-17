@@ -366,11 +366,11 @@ class BrevoBackendTests(BaseAPITest):
         self.assertIn("https://exemple.ma/logo.jpeg", payload["htmlContent"])
 
 
-class GmailRelayBackendTests(BaseAPITest):
-    """Les emails partent du compte Gmail de MOOV via le relais Apps Script, Brevo en secours."""
+class EmailRelayBackendTests(BaseAPITest):
+    """Render envoie les emails au relais PythonAnywhere (SMTP Gmail), Brevo en secours."""
 
-    relay = dict(EMAIL_BACKEND="accounts.email_backends.GmailRelayEmailBackend",
-                 GMAIL_RELAY_URL="https://script.google.com/macros/s/test/exec", GMAIL_RELAY_SECRET="s3cret",
+    relay = dict(EMAIL_BACKEND="accounts.email_backends.EmailRelayBackend",
+                 EMAIL_RELAY_URL="https://relais.example/relay/send-email/", EMAIL_RELAY_SECRET="s3cret",
                  DEFAULT_FROM_EMAIL="MOOV <moov@example.com>", EMAIL_LOGO_URL="https://exemple.ma/logo.jpeg")
 
     @staticmethod
@@ -396,18 +396,18 @@ class GmailRelayBackendTests(BaseAPITest):
         send_code_email(to="sara@um6p.ma", subject="123456 est ton code", first_name="Sara",
                         title="Titre", intro="Intro", code="123456")
 
-    def test_code_email_goes_through_gmail_relay(self):
+    def test_code_email_goes_through_relay(self):
         import json
         from unittest import mock
 
         with override_settings(**self.relay, BREVO_API_KEY=""), mock.patch(
-            "urllib.request.urlopen", return_value=self._response(b'{"ok": true, "remaining": 99}')
+            "urllib.request.urlopen", return_value=self._response(b'{"ok": true}')
         ) as urlopen:
             self._send()
         self.assertEqual(urlopen.call_count, 1)
         request = urlopen.call_args[0][0]
         payload = json.loads(request.data)
-        self.assertEqual(request.full_url, "https://script.google.com/macros/s/test/exec")
+        self.assertEqual(request.full_url, "https://relais.example/relay/send-email/")
         self.assertEqual(payload["secret"], "s3cret")
         self.assertEqual(payload["to"], "sara@um6p.ma")
         self.assertEqual(payload["name"], "MOOV")
@@ -417,7 +417,7 @@ class GmailRelayBackendTests(BaseAPITest):
     def test_falls_back_to_brevo_when_relay_fails(self):
         from unittest import mock
 
-        responses = [self._response(b'{"ok": false, "error": "quota"}'), self._response(b"", status=201)]
+        responses = [self._response(b'{"ok": false, "error": "SMTPException"}'), self._response(b"", status=201)]
         with override_settings(**self.relay, BREVO_API_KEY="test-key"), mock.patch(
             "urllib.request.urlopen", side_effect=responses
         ) as urlopen:
@@ -432,6 +432,42 @@ class GmailRelayBackendTests(BaseAPITest):
             "urllib.request.urlopen", return_value=self._response(b'{"ok": false, "error": "forbidden"}')
         ), self.assertRaises(RuntimeError):
             self._send()
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", EMAIL_RELAY_SECRET="s3cret",
+                   DEFAULT_FROM_EMAIL="MOOV <moov@example.com>")
+class EmailRelayEndpointTests(BaseAPITest):
+    """Sur PythonAnywhere, /relay/send-email/ expédie l'email reçu de Render (avec le bon secret)."""
+
+    url = "/relay/send-email/"
+
+    def _post(self, **data):
+        payload = {"secret": "s3cret", "to": "sara@um6p.ma", "subject": "123456 est ton code",
+                   "text": "Ton code : 123456", "html": "<p>123456</p>", **data}
+        return self.client.post(self.url, payload, format="json")
+
+    def test_sends_email_with_valid_secret(self):
+        from django.core import mail
+
+        res = self._post()
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json(), {"ok": True})
+        self.assertEqual(len(mail.outbox), 1)
+        sent = mail.outbox[0]
+        self.assertEqual(sent.to, ["sara@um6p.ma"])
+        self.assertEqual(sent.from_email, "MOOV <moov@example.com>")
+        self.assertIn("123456", sent.alternatives[0][0])
+
+    def test_rejects_wrong_secret_and_bad_recipient(self):
+        from django.core import mail
+
+        self.assertEqual(self._post(secret="faux").status_code, 403)
+        self.assertEqual(self._post(to="a@b.ma, c@d.ma").status_code, 400)
+        self.assertEqual(len(mail.outbox), 0)
+
+    @override_settings(EMAIL_RELAY_SECRET="")
+    def test_disabled_without_secret(self):
+        self.assertEqual(self._post().status_code, 404)
 
 
 class SupabaseStorageNameTests(BaseAPITest):

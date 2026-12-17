@@ -7,6 +7,8 @@ from django.views.static import serve
 from django.views.generic import RedirectView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from accounts.relay import send_email_relay
+
 admin.site.site_header = "MOOV — Administration"
 admin.site.site_title = "MOOV Admin"
 admin.site.index_title = "Back-office"
@@ -34,6 +36,7 @@ def healthz(request):
 
 urlpatterns = [
     path("healthz/", healthz),
+    path("relay/send-email/", send_email_relay),
     # Ouvrir l'adresse du serveur dans un navigateur mène à l'app web.
     path("", RedirectView.as_view(url="/app/", permanent=False)),
     path("app/", webapp, name="webapp"),
